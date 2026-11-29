@@ -11,8 +11,8 @@ spec :: Spec
 spec = sequential $ do
   describe "runDisplay" $
     it "selects simple display" $ do
-      ((), output) <- writeHandle $ \h -> runDisplay h $ displayLogText "hello"
-      output `shouldBe` "hello\n"
+      ((), output) <- writeHandle $ \h -> runDisplay h $ displayWarning "missing token"
+      output `shouldBe` "Warning: missing token\n"
 
   describe "runDisplay in CI" $
     it "selects simple display" $ do

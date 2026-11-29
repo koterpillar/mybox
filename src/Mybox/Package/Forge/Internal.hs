@@ -4,6 +4,7 @@ import Control.Monad.Writer
 import Data.Text qualified as Text
 
 import Mybox.Aeson
+import Mybox.Display
 import Mybox.Driver
 import Mybox.Filters
 import Mybox.Package.Archive
@@ -57,7 +58,7 @@ data APIEndpoint = APIEndpoint
   , authToken :: Maybe Text
   }
 
-apiEndpoint :: Driver :> es => ForgePackage -> Eff es APIEndpoint
+apiEndpoint :: (AppDisplay :> es, Driver :> es) => ForgePackage -> Eff es APIEndpoint
 apiEndpoint p = do
   let parts = Text.splitOn "/" p.repo
   case parts of
@@ -76,13 +77,20 @@ genericApiEndpoint host owner repo = do
   let baseUrl = start <> "/api/v1/repos/" <> owner <> "/" <> repo
   pure APIEndpoint{..}
 
-githubApiEndpoint :: Driver :> es => Text -> Text -> Eff es APIEndpoint
+githubApiEndpoint :: (AppDisplay :> es, Driver :> es) => Text -> Text -> Eff es APIEndpoint
 githubApiEndpoint owner repo = do
   authToken <- drvGithubToken
+  when (isNothing authToken)
+    $ displayWarning
+    $ "No GitHub token for "
+      <> owner
+      <> "/"
+      <> repo
+      <> ". Unauthenticated API requests may be rate limited. Set GITHUB_TOKEN or run gh auth login."
   let baseUrl = "https://api.github.com/repos/" <> owner <> "/" <> repo
   pure APIEndpoint{..}
 
-api :: Driver :> es => ForgePackage -> Text -> Eff es (Either (Int, Text) Text)
+api :: (AppDisplay :> es, Driver :> es) => ForgePackage -> Text -> Eff es (Either (Int, Text) Text)
 api p url = do
   endpoint <- apiEndpoint p
   let headers = case endpoint.authToken of
@@ -117,13 +125,13 @@ handleAPIError = \case
   Left (status, err) -> error $ "Releases API returned " <> show status <> ": " <> Text.unpack err
   Right output -> pure output
 
-releases :: Driver :> es => ForgePackage -> Eff es [Release]
+releases :: (AppDisplay :> es, Driver :> es) => ForgePackage -> Eff es [Release]
 releases p =
   api p "/releases"
     >>= handleAPIError
     >>= jsonDecode "Releases"
 
-latestRelease :: Driver :> es => ForgePackage -> Eff es (Maybe Release)
+latestRelease :: (AppDisplay :> es, Driver :> es) => ForgePackage -> Eff es (Maybe Release)
 latestRelease p =
   api p "/releases/latest" >>= \case
     Left (404, _) -> pure Nothing
@@ -136,7 +144,7 @@ wantRelease p r =
     -- the full list, so that the latest release can be checked on its own.
     && all ($ r.tag_name) (toFilters p.releaseFilter)
 
-release :: forall es. Driver :> es => ForgePackage -> Eff es Release
+release :: forall es. (AppDisplay :> es, Driver :> es) => ForgePackage -> Eff es Release
 release p =
   findRelease (latestRelease p)
     `fromMaybeOrMM` findRelease (releases p)
@@ -164,7 +172,7 @@ ghFilters p = do
   os <- drvOS
   pure $ toFilters p.filters <> environmentFilters arch os
 
-artifact :: Driver :> es => ForgePackage -> Eff es ReleaseArtifact
+artifact :: (AppDisplay :> es, Driver :> es) => ForgePackage -> Eff es ReleaseArtifact
 artifact p = do
   r <- release p
   fs <- ghFilters p

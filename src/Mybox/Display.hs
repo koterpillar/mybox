@@ -11,7 +11,7 @@ module Mybox.Display (
   bannerModified,
   bannerFailed,
   MDisplay,
-  displayLogText,
+  displayWarning,
   displayVersion,
 ) where
 
@@ -34,8 +34,8 @@ runDisplay h act = do
   let run = if isANSI then runANSIDisplay else runSimpleDisplay
   Print.run h $ run $ inject @_ @(AppDisplay : Print : _) act
 
-displayLogText :: AppDisplay :> es => Text -> Eff es ()
-displayLogText = displayLog . MLog
+displayWarning :: AppDisplay :> es => Text -> Eff es ()
+displayWarning = displayLog . MWarning
 
 displayVersion :: AppDisplay :> es => Version -> Eff es ()
 displayVersion = displayLog . MVersion

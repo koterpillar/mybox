@@ -13,29 +13,29 @@ run act = let ((), logs) = runPureEff $ runSimpleDisplayPure @MDisplay act in lo
 spec :: Spec
 spec = do
   describe "runSimpleDisplay" $ do
-    it "displays logs" $ do
+    it "displays warnings" $ do
       let logs = run $ do
-            displayLogText "hello"
-            displayLogText "world"
-      logs `shouldBe` "hello\nworld\n"
+            displayWarning "missing token"
+            displayWarning "rate limit"
+      logs `shouldBe` "Warning: missing token\nWarning: rate limit\n"
     it "displays version" $ do
       let logs = run $ displayVersion $ makeVersion [1, 2, 3]
       logs `shouldBe` "mybox 1.2.3\n"
     it "displays and updates the banner" $ do
       let logs = run $ do
-            displayLogText "hello"
-            displayBannerWhile (bannerInstalling "one") $ displayLogText "inside"
+            displayWarning "before"
+            displayBannerWhile (bannerInstalling "one") $ displayWarning "inside"
 
-            displayLogText "world"
+            displayWarning "after"
             displayBanner $
               bannerChecking "two" <> bannerInstalling "three" <> bannerInstalling "four"
 
       logs
         `shouldBe` unlines
-          [ "hello"
+          [ "Warning: before"
           , "installing one"
-          , "inside"
-          , "world"
+          , "Warning: inside"
+          , "Warning: after"
           , "installing four, three"
           , "checking two"
           ]

@@ -14,11 +14,11 @@ import Mybox.Prelude
 data MDisplay
 
 data instance Log MDisplay
-  = MLog Text
+  = MWarning Text
   | MVersion Version
 
 instance TerminalShow (Log MDisplay) where
-  terminalShow _ (MLog log) = [[tiMk log]]
+  terminalShow _ (MWarning log) = [[(tiMk "Warning"){foreground = Just Yellow}, tiColon, tiMk log]]
   terminalShow _ (MVersion version) =
     [
       [ tiMk "mybox"
