@@ -1,6 +1,7 @@
 module Mybox.Display.ANSISpec where
 
 import Data.Text qualified as Text
+import Data.Version
 
 import Mybox.Display
 import Mybox.Display.ANSI
@@ -13,8 +14,11 @@ spec :: Spec
 spec = do
   describe "runANSIDisplay" $ do
     let run = fmap snd . runTmux . runANSIDisplay @MDisplay
-    it "displays logs" $ do
-      run (displayLogText "hello") >>= (`shouldBe` "hello")
+    it "displays version" $ do
+      run (displayVersion $ makeVersion [1, 2, 3]) >>= (`shouldBe` "mybox 1.2.3")
+    it "displays warnings with a yellow label" $ do
+      output <- run $ displayWarning "missing token"
+      output `shouldBe` colourString "<yellow>Warning<reset>: missing token"
     it "displays banner" $ do
       output <- run $ displayBanner $ bannerChecking "check" <> bannerInstalling "install"
 

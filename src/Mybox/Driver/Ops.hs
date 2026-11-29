@@ -204,7 +204,7 @@ drvGithubToken :: Driver :> es => Eff es (Maybe Text)
 drvGithubToken = drvEnv "GITHUB_TOKEN" `orMaybeM` (getGhAuth <$> drvRunOutputExit ("gh" :| ["auth", "token"]))
  where
   getGhAuth result
-    | result.exit == ExitSuccess = Just result.output
+    | result.exit == ExitSuccess && not (Text.null result.output) = Just result.output
     | otherwise = Nothing
 
 drvUrlEtag :: Driver :> es => Text -> Eff es Text

@@ -3,7 +3,10 @@ module Mybox.Package.ForgeSpec where
 import Data.Text qualified as Text
 
 import Mybox.DesktopFile
+import Mybox.Display
+import Mybox.Display.SpecUtils
 import Mybox.Driver
+import Mybox.Driver.Test
 import Mybox.Filters
 import Mybox.Package.Archive
 import Mybox.Package.Forge.Internal hiding (id)
@@ -91,6 +94,16 @@ spec = do
     [ (Nothing, "{\"repo\": \"example/example\"}")
     , (Nothing, "{\"repo\": \"example/example\", \"release\": {\"prefix\": [\"v\"], \"exclude\": [\"rc\"]}}")
     ]
+
+  it "warns when no GitHub token is available" $ do
+    let withoutToken args
+          | args == shellRaw "echo $GITHUB_TOKEN" = Just ""
+          | args == "gh" :| ["auth", "token"] = Just ""
+          | otherwise = Nothing
+    (endpoint, output) <-
+      runSimpleDisplayPure @MDisplay $ pureDriver withoutToken $ apiEndpoint $ mkForgePackage "owner/repo"
+    endpoint.authToken `shouldBe` Nothing
+    output `shouldContain` "Warning: No GitHub token for owner/repo"
 
   packageSpecGen "neovim" $ neovimPackage False
   packageSpecGen "neovim with root" $ neovimPackage True
