@@ -11,6 +11,7 @@ import Data.Text qualified as Text
 import Effectful.Dispatch.Dynamic
 import Effectful.State.Static.Shared
 import System.Console.ANSI
+import System.Environment
 import System.IO
 import Prelude hiding (log)
 
@@ -19,8 +20,22 @@ import Mybox.Display.Print (Print)
 import Mybox.Display.Print qualified as Print
 import Mybox.Prelude
 
+-- | Whether the handle is an interactive terminal that can render ANSI.
+--
+-- A terminal device is not enough: @sudo@ and @docker run -t@ allocate a pty
+-- in CI, where the output is collected as a log. The @CI@ variable is not
+-- always preserved by @sudo@, but @TERM@ is, and CI runners typically leave it
+-- unset.
 supportsANSI :: IOE :> es => Handle -> Eff es Bool
-supportsANSI = liftIO . hSupportsANSI
+supportsANSI h =
+  andM
+    [ liftIO $ hSupportsANSI h
+    , not <$> envSet "CI"
+    , envSet "TERM"
+    ]
+
+envSet :: IOE :> es => String -> Eff es Bool
+envSet name = liftIO $ maybe False (not . null) <$> lookupEnv name
 
 newtype Lock = Lock (forall es a. Concurrent :> es => Eff es a -> Eff es a)
 

@@ -1,4 +1,4 @@
-module Mybox.Display.Tmux (runTmux, colourString) where
+module Mybox.Display.Tmux (runTmux, runTmuxWith, colourString) where
 
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -6,7 +6,7 @@ import Data.Text qualified as Text
 import Data.Text.Encoding qualified as Text
 import Effectful.Concurrent (threadDelay)
 import Effectful.Concurrent.Async
-import System.IO (IOMode (..))
+import System.IO (Handle, IOMode (..))
 
 import Mybox.Display.Print (Print)
 import Mybox.Display.Print qualified as Print
@@ -22,7 +22,13 @@ whileMDelay act = whileM $ do
   pure r
 
 runTmux :: (Concurrent :> es, IOE :> es) => Eff (Print : es) r -> Eff es (r, ByteString)
-runTmux act = localDriver $ do
+runTmux = runTmuxWith . const
+
+runTmuxWith ::
+  (Concurrent :> es, IOE :> es) =>
+  (Handle -> Eff (Print : es) r) ->
+  Eff es (r, ByteString)
+runTmuxWith act = localDriver $ do
   tmuxBinary <- drvRunOutput $ "which" :| ["tmux"]
   socketName <- randomText "tmux"
   let tmux :: Args -> Args
@@ -45,7 +51,7 @@ runTmux act = localDriver $ do
         _ <- async $ drvRunSilent $ tmux $ "-C" :| ["new-session", script.text]
         whileMDelay $ not <$> tmuxRunning
         tty <- drvRunOutput $ tmux $ "display-message" :| ["-p", "#{pane_tty}"]
-        withFile (Text.unpack tty) ReadWriteMode $ \hTty -> Print.run hTty $ inject act
+        withFile (Text.unpack tty) ReadWriteMode $ \hTty -> Print.run hTty $ inject $ act hTty
       whileMDelay tmuxRunning
       output <- drvRunOutputBinary $ "cat" :| [out.text]
       pure (r, BS.dropWhileEnd (== 10) output)
