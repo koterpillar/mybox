@@ -8,6 +8,7 @@ import Effectful
 import Effectful.Concurrent (forkIO)
 import Effectful.Concurrent.QSemN
 import Effectful.Exception
+import System.Environment
 import System.Random
 
 import Mybox.Prelude
@@ -34,3 +35,9 @@ concurrently times act = do
 
 concurrently_ :: Concurrent :> es => Int -> Eff es () -> Eff es ()
 concurrently_ times = concurrently times . const
+
+withEnv :: IOE :> es => String -> Maybe String -> Eff es a -> Eff es a
+withEnv name value act = do
+  old <- liftIO $ lookupEnv name
+  liftIO $ maybe (unsetEnv name) (setEnv name) value
+  act `finally` liftIO (maybe (unsetEnv name) (setEnv name) old)
