@@ -18,9 +18,10 @@ import Mybox.Utils
 -- | Agent skills installed with the @skills@ CLI.
 data SkillPackage = SkillPackage
   { source :: Text
-  -- ^ A GitHub shortcut (@owner/repo@), a base URL publishing
-  -- @.well-known/skills/index.json@, or a local directory (starting with
-  -- @/@, @./@ or @../@, relative to the current directory)
+  -- ^ A GitHub shortcut (@owner/repo@), a @git+@ prefixed Git URL, a base
+  -- URL publishing @.well-known/skills/index.json@, or a local directory.
+  -- A local path starts with @/@, @./@, or @../@. Relative paths resolve
+  -- against the current directory.
   , only :: Maybe [Text]
   -- ^ Skills to install, empty for all the source provides
   , agents :: [Text]
@@ -52,14 +53,18 @@ instance ToJSON SkillPackage where
 prerequisites :: App es => SkillPackage -> Eff es ()
 prerequisites p = do
   queueInstall $ mkNPMPackage "skills"
-  when (isGithubSource p.source) ensureGit
+  when (isJust (skillGitRepo p.source)) ensureGit
 
 -- | A local directory is written as a path starting with @/@, @./@ or @../@.
 isLocalSource :: Text -> Bool
 isLocalSource s = any (`Text.isPrefixOf` s) ["/", "./", "../"]
 
-isGithubSource :: Text -> Bool
-isGithubSource s = not (isLocalSource s) && isGithubShortcut s
+skillGitRepo :: Text -> Maybe Text
+skillGitRepo s
+  | isLocalSource s = Nothing
+  | Just url <- Text.stripPrefix "git+" s = Just url
+  | isGithubShortcut s = Just (normalizeGitRepoUrl s)
+  | otherwise = Nothing
 
 localSourcePath :: Driver :> es => SkillPackage -> Eff es (Path Abs)
 localSourcePath p = drvRealPath (mkPath p.source :: Path AnyAnchor)
@@ -78,9 +83,9 @@ indexUrl p =
 skillRemoteVersion :: App es => SkillPackage -> Eff es Text
 skillRemoteVersion p
   | isLocalSource p.source = skillLocalVersion p
-  | isGithubShortcut p.source = do
+  | Just repo <- skillGitRepo p.source = do
       prerequisites p
-      drvRepoBranchVersion (normalizeGitRepoUrl p.source) Nothing
+      drvRepoBranchVersion repo Nothing
   | otherwise = drvUrlVersion $ indexUrl p
 
 skillAddArgs :: Driver :> es => SkillPackage -> Eff es Args
@@ -88,7 +93,7 @@ skillAddArgs p = do
   source <-
     if isLocalSource p.source
       then (.text) <$> localSourcePath p
-      else pure p.source
+      else pure (stripPrefix_ "git+" p.source)
   pure $
     "skills"
       :| ["add", source]

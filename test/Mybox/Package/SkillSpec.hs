@@ -55,6 +55,11 @@ spec = do
       map isLocalSource ["/a/b", "./a", "../a"] `shouldBe` [True, True, True]
     it "rejects repositories and URLs" $
       map isLocalSource ["a/b", "https://example.com/a"] `shouldBe` [False, False]
+  describe "skillAddArgs" $ do
+    it "passes the unprefixed Git URL to the installer" $ do
+      let url = "ssh://git@bitbucket.org/workspace/repo.git"
+      args <- skillAddArgs (mkSkillPackage ("git+" <> url))
+      args `shouldBe` ("skills" :| ["add", url, "--skill", "*", "--agent", "universal", "--global", "--yes", "--copy"])
   describe "remote version" $ do
     withEff (nullTracker . runInstallQueue) $ do
       it "gets version for a well-known source" $ do
@@ -85,7 +90,7 @@ spec = do
           & ignorePaths skillIgnorePaths
           & checkInstalled (hasSkill "ponytail")
       packageSpec $
-        ps (mkSkillPackage "vercel-labs/skills"){only = Just ["find-skills"]}
+        ps (mkSkillPackage "git+https://github.com/vercel-labs/skills.git"){only = Just ["find-skills"]}
           & ignorePaths skillIgnorePaths
           & checkInstalled (hasSkill "find-skills" >> onlyHasSkills ["find-skills"])
       packageSpec $
