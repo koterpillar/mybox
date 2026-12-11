@@ -70,7 +70,7 @@ neovimPackage root psa =
             emptyArchiveFields
               { binaries = ["nvim"]
               , apps = case psa.os of
-                  Linux _ -> ["nvim"]
+                  Linux _ -> [desktopId]
                   _ -> []
               , root = root
               }
@@ -83,9 +83,11 @@ neovimPackage root psa =
           commandHasOutput (nvimCmd :| ["--version"]) "NVIM"
           case psa.os of
             Linux _ -> do
-              assertDesktopFileExists root "nvim" "Neovim" (Just "nvim")
+              assertDesktopFileExists root desktopId "Neovim" (Just "nvim")
             _ -> pure ()
       )
+ where
+  desktopId = "org.neovim.nvim"
 
 spec :: Spec
 spec = do
