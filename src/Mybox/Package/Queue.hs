@@ -9,7 +9,6 @@ import Data.Functor.Identity
 import Data.Map qualified as Map
 import Effectful.Concurrent
 import Effectful.Dispatch.Dynamic
-import Effectful.State.Static.Shared
 
 import Mybox.Display
 import Mybox.Effects
@@ -31,19 +30,20 @@ runInstallQueue ::
   (AppDisplay :> es, Concurrent :> es) =>
   Eff (InstallQueue : es) a ->
   Eff es a
-runInstallQueue =
-  reinterpret (evalState $ mempty @QueueState) $
+runInstallQueue computation = do
+  queueState <- newMVar (mempty @QueueState)
+  interpretWith computation $
     \localEnv ->
       \case
         Enqueue items -> do
           res <- for items $ \(pkgName, action) ->
             do
               displayBanner $ bannerPending pkgName
-              ps <- stateM $ \qs -> case Map.lookup pkgName qs of
-                Just mv -> pure (Left mv, qs)
+              ps <- modifyMVar queueState $ \qs -> case Map.lookup pkgName qs of
+                Just mv -> pure (qs, Left mv)
                 Nothing -> do
                   mv <- newEmptyMVar
-                  pure (Right mv, Map.insert pkgName mv qs)
+                  pure (Map.insert pkgName mv qs, Right mv)
               case ps of
                 Left mv -> pure mv
                 Right mv -> localUnlift localEnv (ConcUnlift Persistent Unlimited) $
