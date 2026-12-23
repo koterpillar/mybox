@@ -225,6 +225,10 @@ test-suite tests
       Mybox.DisplaySpec
       Mybox.Driver.IOSpec
       Mybox.Driver.Test
+      Mybox.Driver.Test.Common
+      Mybox.Driver.Test.Docker
+      Mybox.Driver.Test.Host
+      Mybox.Driver.Test.Lima
       Mybox.Driver.TestSpec
       Mybox.ExtractorSpec
       Mybox.FileLensSpec

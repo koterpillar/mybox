@@ -31,7 +31,7 @@ spec = do
     @BrewRepo
     [ (Nothing, "{\"brew_tap\": \"easysoft/tap\"}")
     ]
-  onlyIf "Homebrew repository tests require virtual system (Docker or CI)" virtualSystem $ do
+  onlyIf "Homebrew repository tests require a virtual system" virtualSystem $ do
     skipGenericLinux "Default installer is unavailable on generic Linux" $ do
       withEff (nullTracker . runInstallQueue) $ do
         it "reports not installed when not tapped" $ do

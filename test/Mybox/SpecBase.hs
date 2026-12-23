@@ -23,7 +23,7 @@ module Mybox.SpecBase (
   shouldSatisfy,
   shouldThrow,
   stringException,
-  inCI,
+  disposableSystem,
   inDocker,
   virtualSystem,
   jsonSpec,
@@ -53,9 +53,9 @@ type BaseEff = '[Driver, Stores, AppDisplay, Concurrent, IOE]
 
 type Spec = EffSpec BaseEff
 
-effSpec :: IOE :> es => (forall r. Eff es r -> Eff '[IOE] r) -> EffSpec es -> Hspec.Spec
-effSpec dispatch = around $ \ioa ->
-  runEff $ dispatch $ withEffToIO (ConcUnlift Persistent Unlimited) $ \unlift ->
+effSpec :: IOE :> es => (forall r. a -> Eff es r -> Eff '[IOE] r) -> EffSpec es -> Hspec.SpecWith a
+effSpec dispatch = aroundWith $ \ioa target ->
+  runEff $ dispatch target $ withEffToIO (ConcUnlift Persistent Unlimited) $ \unlift ->
     ioa $ RunEff unlift
 
 withEff :: (forall a. Eff es' a -> Eff es a) -> EffSpec es' -> EffSpec es
@@ -122,11 +122,11 @@ hasEnv name = not . null . fromMaybe mempty <$> withSeqEffToIO (\_ -> lookupEnv 
 inDocker :: IOE :> es => Eff es Bool
 inDocker = hasEnv "DOCKER_IMAGE"
 
-inCI :: IOE :> es => Eff es Bool
-inCI = hasEnv "CI"
+disposableSystem :: IOE :> es => Eff es Bool
+disposableSystem = (||) <$> inDocker <*> hasEnv "LIMA_TEMPLATE"
 
-virtualSystem :: (Driver :> es, IOE :> es) => Eff es Bool
-virtualSystem = (||) <$> inDocker <*> inCI
+virtualSystem :: IOE :> es => Eff es Bool
+virtualSystem = (||) <$> disposableSystem <*> hasEnv "CI"
 
 jsonSpec ::
   forall a.

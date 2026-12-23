@@ -189,7 +189,7 @@ spec = do
       )
       & checkInstalledCommandOutput ("hindent" :| ["--help"]) "Reformat Haskell source code"
 
-  onlyIf "FiraCode font installation tests require virtual system (Docker or CI)" virtualSystem
+  onlyIf "FiraCode font installation tests require a virtual system" virtualSystem
     $ skipGenericLinux "Default installer is unavailable on generic Linux"
     $ packageSpec
     $ ps

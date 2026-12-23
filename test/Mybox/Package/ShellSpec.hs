@@ -38,16 +38,15 @@ spec = do
         whoamiResult <- drvRunOutput $ sudo $ "su" :| [username]
         whoamiResult `shouldBe` username
 
-  onlyIf "Shell package tests require virtual system (Docker or CI)" virtualSystem $ do
+  onlyIf "Shell package tests require a virtual system" virtualSystem $ do
     forRoot $ \(root, desc) ->
       describe desc $ do
-        -- cannot test normal user's shell without Docker on GitHub Actions
-        (if root then id else skipIf "Cannot test normal user's shell without Docker on GitHub Actions" inCI) $ do
+        (if root then id else onlyIf "Changing the normal user's shell requires a disposable system" disposableSystem) $ do
           packageSpecGen "sh" $ \psa ->
             let username = if root then "root" else psa.username
              in ps (shPackage{root})
                   & checkInstalledCommandOutput ("grep" :| [username, passwd.text]) sh.text
-          onlyIf "Whoami shell test requires Docker environment" inDocker $ do
+          onlyIf "Whoami shell test requires a disposable system" disposableSystem $ do
             packageSpec $
               ps ((mkShellPackage $ pRoot </> "bin" </> "whoami"){root})
                 & checkInstalled (checkWhoamiShell root)
@@ -71,7 +70,7 @@ spec = do
           localVersion shPackage `shouldThrow` anyException
 
   describe "validation" $
-    onlyIf "Shell validation tests require Docker environment" inDocker $
+    onlyIf "Shell validation tests require a disposable system" disposableSystem $
       withEff (nullTracker . runInstallQueue) $ do
         it "fails when shell does not exist" $
           install (mkShellPackage $ pRoot </> "bin" </> "xxxxxxxx") `shouldThrow` anyException

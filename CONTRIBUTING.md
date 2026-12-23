@@ -35,11 +35,14 @@ formatting automatically.
 
 ## Testing
 
-Run `stack test` to execute the project's tests.
+You can run the tests in several environments.
 
-Since the project supports multiple OS and distributions, and modifies the
-target system, the tests can be run in a Docker container by specifying
-`DOCKER_IMAGE` environment variable, e.g. `DOCKER_IMAGE=ubuntu stack test`.
+- Run `stack test` directly on the host. System-modifying tests are skipped.
+- Run `DOCKER_IMAGE=ubuntu stack test` in Docker. Tests using host-level
+  functions such as systemd are skipped.
+- Run `LIMA_TEMPLATE=ubuntu-24.04 stack test` in disposable Lima VMs. Lima runs
+  all tests that apply to the Ubuntu guest.
+- CI runs the full suite across multiple operating systems and architectures.
 
 The full test suite is large and slow, avoid running it unless necessary.
 To run test in `Mybox.Some.PackageSpec`, use:
