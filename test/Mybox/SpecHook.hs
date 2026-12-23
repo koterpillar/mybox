@@ -21,13 +21,14 @@ hook spec = do
   statVar <- runIO $ runEff $ runConcurrent $ newMVar Map.empty
   driverLock <- runIO $ runEff $ runConcurrent $ newLockMap
   afterAll_ (runEff $ runConcurrent $ printStats statVar 20)
+    $ aroundAll (\run -> runEff $ runConcurrent $ withTestTarget driverLock $ liftIO . run)
     $ parallel
     $ effSpec (dispatch statVar driverLock) spec
 
-dispatch :: MVar DriverStats -> DriverLockMap -> Eff BaseEff r -> Eff '[IOE] r
-dispatch statVar driverLock act =
+dispatch :: MVar DriverStats -> DriverLockMap -> TestTarget -> Eff BaseEff r -> Eff '[IOE] r
+dispatch statVar driverLock target act =
   runConcurrent
     $ noDisplay
     $ runStores
-    $ testDriver driverLock
+    $ testDriver driverLock target
     $ driverStats statVar act

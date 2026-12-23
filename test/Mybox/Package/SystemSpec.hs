@@ -19,7 +19,7 @@ spec = do
     , (Just "DMG URL", "{\"system\": \"test\", \"url\": \"https://example.com/test.dmg\"}")
     , (Just "flatpak installer", "{\"system\": \"org.example.Test\", \"installer\": \"flatpak\"}")
     ]
-  onlyIf "System package tests require virtual system (Docker or CI)" virtualSystem $ do
+  onlyIf "System package tests require a virtual system" virtualSystem $ do
     skipGenericLinux "Default installer is unavailable on generic Linux" $ do
       packageSpec $
         ps (mkSystemPackage "ripgrep")

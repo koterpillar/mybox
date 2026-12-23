@@ -42,7 +42,7 @@ spec = do
       let pkg = mkDaemonPackage ("sleep" :| ["3600"])
       (nullTracker $ runInstallQueue $ localVersion pkg) >>= (`shouldBe` Nothing)
 
-  onlyIf "Daemon tests require CI environment" inCI $
+  onlyIf "Daemon tests require a virtual system" virtualSystem $
     skipIf "Daemon tests cannot run in Docker" inDocker $
       packageSpecGen "test daemon" $ \psa -> do
         ps (mkDaemonPackage $ shellRaw "sleep 3600 && echo -e wake up")
