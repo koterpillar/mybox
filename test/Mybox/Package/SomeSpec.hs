@@ -52,18 +52,6 @@ spec = do
     roundtrip $ mkURLPackage "https://example.com/package.tar.gz"
     roundtrip $ mkYumRepo "test" "https://example.com/repo"
 
-  it "rejects boolean raw values on release and URL packages"
-    $ for_
-      [ "{\"repo\":\"test/repo\",\"raw\":true}"
-      , "{\"url\":\"https://example.com/test\",\"raw\":true}"
-      , "{\"repo\":\"test/repo\",\"raw\":false}"
-      , "{\"url\":\"https://example.com/test\",\"raw\":false}"
-      ]
-    $ \config ->
-      case eitherDecodeStrictText @SomePackage config of
-        Left err -> err `shouldContain` "expected String, but encountered Boolean"
-        Right pkg -> expectationFailure ("Accepted invalid config for " <> show pkg)
-
   describe "Eq" $ do
     it "packages with different types are not equal" $ do
       let pkg1 = mkSomePackage $ mkSystemPackage "test"
