@@ -36,7 +36,7 @@ extractFileNames :: (Anchor a, App es) => Path a -> Eff es (Set (Path Rel))
 extractFileNames archive = do
   extractor <- getExtractor archive.text
   drvTempDir $ \dir -> do
-    extract extractor archive dir
+    void $ extract (Auto "standalone") extractor archive dir
     files <- drvFind dir findOptions{onlyFiles = True}
     pure $ Set.map (pRelativeTo_ dir) files
 
@@ -80,7 +80,7 @@ spec =
             temporaryArchive extension (compressAction $ tarball [("myfile.txt", "contents")]) $ \archive -> do
               extractor <- getExtractor archive.text
               drvTempDir $ \dest -> do
-                extract extractor archive dest
+                void $ extract (Auto "standalone") extractor archive dest
                 extracted <- drvReadFile $ dest </> "myfile.txt"
                 extracted `shouldBe` "contents"
       describe "extract" $ do
@@ -103,49 +103,47 @@ spec =
         it "guesses extractor from a link redirect" $ do
           extractor <- getExtractor "https://telegram.org/dl/desktop/linux"
           show extractor `shouldBe` "tar -J"
-        it "raises an error with unknown format" $ do
-          getExtractor "http://example.com" `shouldThrow` errorCall "Unknown archive format"
-      describe "getRawExtractor" $ do
-        it "guesses raw extractor from a link" $ do
-          extractor <- getRawExtractor "http://example.com/test.gz"
+        it "guesses standalone compression from a link" $ do
+          extractor <- getExtractor "http://example.com/test.gz"
           show extractor `shouldBe` "gunzip"
-        it "prefers tar over compression for a tarball" $ do
-          extractor <- getRawExtractor "http://example.com/test.tar.gz"
-          show extractor `shouldBe` "tar -z"
-        it "falls back to file copying" $ do
-          extractor <- getRawExtractor "http://example.com"
-          show extractor `shouldBe` "move"
-    describe "RawExtractor" $ do
+      describe "standalone files" $ do
+        it "copies an uncompressed file to the default filename" $
+          drvTempFile $ \archive -> do
+            drvWriteFile archive "contents"
+            extractor <- getExtractor ("file://" <> archive.text)
+            drvTempDir $ \dest -> do
+              extract (Auto "binary") extractor archive dest >>= (`shouldBe` Just (dest </> "binary"))
+              drvReadFile (dest </> "binary") >>= (`shouldBe` "contents")
       for_ [(compress GZip.compress, "gz"), (compress LZMA.compress, "xz"), (compress BZip.compress, "bz2")] $
         \(compressAction, extension) ->
           it ("decompresses " <> Text.unpack extension) $
             compressAction extension "contents" $ \archive -> do
-              extractor <- getRawExtractor archive.text
-              drvTempFile $ \dest -> do
-                extractRaw extractor archive dest
-                extracted <- drvReadFile dest
+              extractor <- getExtractor archive.text
+              drvTempDir $ \dest -> do
+                void $ extract (Auto "binary") extractor archive dest
+                extracted <- drvReadFile (dest </> "binary")
                 extracted `shouldBe` "contents"
       for_ [(id, Nothing), (GZip.compress, Just "gz"), (LZMA.compress, Just "xz"), (BZip.compress, Just "bz2")] $
         \(compressAction, maybeExtension) -> do
           let extension = tarExtension maybeExtension
           it ("extracts the only file out of " <> Text.unpack extension) $
             temporaryArchive extension (compressAction $ tarball [("myfile.txt", "contents")]) $ \archive -> do
-              extractor <- getRawExtractor archive.text
-              drvTempFile $ \dest -> do
-                extractRaw extractor archive dest
-                extracted <- drvReadFile dest
+              extractor <- getExtractor archive.text
+              drvTempDir $ \dest -> do
+                void $ extract (SingleFile "binary") extractor archive dest
+                extracted <- drvReadFile (dest </> "binary")
                 extracted `shouldBe` "contents"
       it "extracts the only file out of zip" $
         temporaryZip ["foo/bar"] $ \archive -> do
-          extractor <- getRawExtractor archive.text
-          drvTempFile $ \dest -> do
-            extractRaw extractor archive dest
-            extracted <- drvReadFile dest
+          extractor <- getExtractor archive.text
+          drvTempDir $ \dest -> do
+            void $ extract (SingleFile "binary") extractor archive dest
+            extracted <- drvReadFile (dest </> "binary")
             extracted `shouldBe` "foo/bar"
       it "refuses to extract a tarball with multiple files" $ do
         let contents = tarball [("myfile.txt", "contents"), ("otherfile.txt", "other")]
         temporaryArchive "tar.gz" (GZip.compress contents) $ \archive -> do
-          extractor <- getRawExtractor archive.text
-          drvTempFile $ \dest ->
-            extractRaw extractor archive dest
+          extractor <- getExtractor archive.text
+          drvTempDir $ \dest ->
+            extract (SingleFile "binary") extractor archive dest
               `shouldThrow` errorCallContains ["Expected a single file in", "myfile.txt, otherfile.txt"]

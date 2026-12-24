@@ -43,8 +43,7 @@ spec = do
     roundtrip $ mkNPMPackage "express"
     roundtrip $ mkPythonPackage "example"
     roundtrip $ mkForgePackage "test/repo"
-    roundtrip $ (mkForgePackage "test/repo"){Mybox.Package.Forge.archive = emptyArchiveFields{raw = Right True}}
-    roundtrip $ (mkForgePackage "test/repo"){Mybox.Package.Forge.archive = emptyArchiveFields{raw = Left "raw"}}
+    roundtrip $ (mkForgePackage "test/repo"){Mybox.Package.Forge.archive = emptyArchiveFields{raw = Just "raw"}}
     roundtrip $ mkSkillPackage "test/test"
     roundtrip $ (mkSkillPackage "https://example.com/skills"){only = Just ["test"]}
     roundtrip $ mkSystemPackage "ghc"
@@ -52,6 +51,12 @@ spec = do
     roundtrip $ (mkSystemPackage "example"){installer = Just Brew}
     roundtrip $ mkURLPackage "https://example.com/package.tar.gz"
     roundtrip $ mkYumRepo "test" "https://example.com/repo"
+
+    it "rejects raw: true on release and URL packages" $
+      for_ ["{\"repo\":\"test/repo\",\"raw\":true}", "{\"url\":\"https://example.com/test\",\"raw\":true}"] $ \config ->
+        case eitherDecodeStrictText @SomePackage config of
+          Left err -> err `shouldContain` "raw: true is no longer supported"
+          Right pkg -> expectationFailure ("Accepted invalid config for " <> show pkg)
 
   describe "Eq" $ do
     it "packages with different types are not equal" $ do

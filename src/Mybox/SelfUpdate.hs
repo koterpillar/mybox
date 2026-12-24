@@ -21,7 +21,7 @@ myboxBinary = "mybox"
 mybox :: ForgePackage
 mybox =
   (mkForgePackage "koterpillar/mybox")
-    { archive = emptyArchiveFields{raw = Right True, binaries = [myboxBinary]}
+    { archive = emptyArchiveFields{binaries = [myboxBinary]}
     }
 
 -- Mybox owns its own update files, so they are not user packages to clean up.

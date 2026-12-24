@@ -30,7 +30,7 @@ spec = do
       & preinstall preinstallNode
       & checkInstalledCommandOutput ("yarn" :| ["--help"]) "Usage: yarn"
   packageSpec $
-    ps ((mkURLPackage "https://ftp.debian.org/debian/README"){archive = emptyArchiveFields{raw = Right True}})
+    ps (mkURLPackage "https://ftp.debian.org/debian/README")
       & checkInstalledCommandOutput
         (shellRaw "cat ~/.local/mybox/ftp.debian.org--README/README")
         "Debian GNU/Linux"

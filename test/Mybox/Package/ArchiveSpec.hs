@@ -22,6 +22,15 @@ instance ArchivePackage DummyPackage where
 
 spec :: Spec
 spec = do
+  withEff (nullTracker . runInstallQueue) $
+    describe "aExtract" $
+      it "installs a standalone download under the configured binary name" $
+        drvTempFile $ \download -> do
+          drvWriteFile download "binary"
+          let pkg = DummyPackage{name = "name", archive = emptyArchiveFields{binaries = ["test-binary"]}}
+          aExtract pkg ("file://" <> download.text) download
+          binary <- findBinary pkg "test-binary"
+          drvReadFile binary >>= (`shouldBe` "binary")
   describe "findBinary" $ do
     let pkg = DummyPackage{name = "name", archive = emptyArchiveFields}
     it "finds a binary in specified paths" $ do
