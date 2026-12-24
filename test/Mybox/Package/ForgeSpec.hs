@@ -133,7 +133,7 @@ spec = do
             { archive =
                 emptyArchiveFields
                   { binaries = ["amm"]
-                  , raw = Left "amm"
+                  , raw = Just "amm"
                   }
             , filters =
                 mempty
@@ -155,7 +155,7 @@ spec = do
           { archive =
               emptyArchiveFields
                 { binaries = ["jq"]
-                , raw = Left "jq"
+                , raw = Just "jq"
                 }
           }
       )
@@ -168,7 +168,7 @@ spec = do
           { archive =
               emptyArchiveFields
                 { binaries = ["codex"]
-                , raw = Right True
+                , raw = Just "codex"
                 }
           , filters =
               mempty
@@ -184,7 +184,7 @@ spec = do
     $ packageSpec
     $ ps
       ( (mkForgePackage "koterpillar/hindent-build")
-          { archive = emptyArchiveFields{binaries = ["hindent"], raw = Left "hindent"}
+          { archive = emptyArchiveFields{binaries = ["hindent"], raw = Just "hindent"}
           }
       )
       & checkInstalledCommandOutput ("hindent" :| ["--help"]) "Reformat Haskell source code"

@@ -43,8 +43,7 @@ spec = do
     roundtrip $ mkNPMPackage "express"
     roundtrip $ mkPythonPackage "example"
     roundtrip $ mkForgePackage "test/repo"
-    roundtrip $ (mkForgePackage "test/repo"){Mybox.Package.Forge.archive = emptyArchiveFields{raw = Right True}}
-    roundtrip $ (mkForgePackage "test/repo"){Mybox.Package.Forge.archive = emptyArchiveFields{raw = Left "raw"}}
+    roundtrip $ (mkForgePackage "test/repo"){Mybox.Package.Forge.archive = emptyArchiveFields{raw = Just "raw"}}
     roundtrip $ mkSkillPackage "test/test"
     roundtrip $ (mkSkillPackage "https://example.com/skills"){only = Just ["test"]}
     roundtrip $ mkSystemPackage "ghc"

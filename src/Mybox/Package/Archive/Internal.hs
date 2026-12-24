@@ -17,7 +17,7 @@ import Mybox.Prelude
 import Mybox.Tracker
 
 data ArchiveFields = ArchiveFields
-  { raw :: Either Text Bool
+  { raw :: Maybe Text
   , binaries :: [Text]
   , binaryWrapper :: Bool
   , binaryPaths :: [Path Rel]
@@ -33,7 +33,7 @@ instance RecValue ArchiveFields where
 emptyArchiveFields :: ArchiveFields
 emptyArchiveFields =
   ArchiveFields
-    { raw = Right False
+    { raw = Nothing
     , binaries = []
     , binaryWrapper = False
     , binaryPaths = []
@@ -44,7 +44,7 @@ emptyArchiveFields =
 
 takeArchive :: ObjectParser ArchiveFields
 takeArchive = do
-  raw <- maybe (Right False) getCollapsedEither <$> takeFieldMaybe "raw"
+  raw <- takeFieldMaybe "raw"
   binaries <- takeCollapsedList "binary"
   binaryWrapper <- fromMaybe False <$> takeFieldMaybe "binary_wrapper"
   binaryPaths <- takeCollapsedList "binary_path"
@@ -55,7 +55,7 @@ takeArchive = do
 
 archiveToJSON :: ArchiveFields -> [Pair]
 archiveToJSON p =
-  [ "raw" .= CollapsedEither p.raw
+  [ "raw" .= p.raw
   , "binary" .= p.binaries
   , "binary_wrapper" .= p.binaryWrapper
   , "binary_path" .= p.binaryPaths
@@ -78,23 +78,15 @@ aRawFilename p url = case p.archive.binaries of
   _ -> Text.takeWhileEnd (/= '/') url
 
 aExtract :: (App es, ArchivePackage p) => p -> Text -> Path Abs -> Eff es ()
-aExtract p url archiveFile = case p.archive.raw of
-  Right True -> aExtractRaw p url archiveFile $ aRawFilename p url
-  Left filename -> aExtractRaw p url archiveFile filename
-  Right False -> do
-    extractor <- getExtractor url
-    target <- aDirectory p
-    withRoot p.archive $ extract extractor archiveFile target
-
-aExtractRaw :: (App es, ArchivePackage p) => p -> Text -> Path Abs -> Text -> Eff es ()
-aExtractRaw p url archiveFile filename = do
-  extractor <- getRawExtractor url
+aExtract p url archiveFile = do
+  let mode = maybe (Auto $ aRawFilename p url) SingleFile p.archive.raw
+  extractor <- getExtractor url
   target <- aDirectory p
   withRoot p.archive $ do
-    drvMkdir target
-    let targetPath = target </> filename
-    extractRaw extractor archiveFile targetPath
-    when (filename `elem` p.archive.binaries) $ drvMakeExecutable targetPath
+    extracted <- extract mode extractor archiveFile target
+    for_ extracted $ \path ->
+      when (path.basename `elem` p.archive.binaries) $
+        drvMakeExecutable path
 
 archiveInstall :: (App es, ArchivePackage p) => p -> Eff es ()
 archiveInstall p = do
