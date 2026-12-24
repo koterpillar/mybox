@@ -52,11 +52,17 @@ spec = do
     roundtrip $ mkURLPackage "https://example.com/package.tar.gz"
     roundtrip $ mkYumRepo "test" "https://example.com/repo"
 
-    it "rejects raw: true on release and URL packages" $
-      for_ ["{\"repo\":\"test/repo\",\"raw\":true}", "{\"url\":\"https://example.com/test\",\"raw\":true}"] $ \config ->
-        case eitherDecodeStrictText @SomePackage config of
-          Left err -> err `shouldContain` "raw: true is no longer supported"
-          Right pkg -> expectationFailure ("Accepted invalid config for " <> show pkg)
+  it "rejects boolean raw values on release and URL packages"
+    $ for_
+      [ "{\"repo\":\"test/repo\",\"raw\":true}"
+      , "{\"url\":\"https://example.com/test\",\"raw\":true}"
+      , "{\"repo\":\"test/repo\",\"raw\":false}"
+      , "{\"url\":\"https://example.com/test\",\"raw\":false}"
+      ]
+    $ \config ->
+      case eitherDecodeStrictText @SomePackage config of
+        Left err -> err `shouldContain` "expected String, but encountered Boolean"
+        Right pkg -> expectationFailure ("Accepted invalid config for " <> show pkg)
 
   describe "Eq" $ do
     it "packages with different types are not equal" $ do

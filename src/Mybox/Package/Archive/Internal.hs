@@ -44,13 +44,7 @@ emptyArchiveFields =
 
 takeArchive :: ObjectParser ArchiveFields
 takeArchive = do
-  raw <-
-    takeFieldMaybe "raw" >>= \case
-      Nothing -> pure Nothing
-      Just (CollapsedEither (Left filename)) -> pure (Just filename)
-      Just (CollapsedEither (Right False)) -> pure Nothing
-      Just (CollapsedEither (Right True)) ->
-        fail "raw: true is no longer supported. Omit raw for automatic extraction or use raw: name to set the filename."
+  raw <- takeFieldMaybe "raw"
   binaries <- takeCollapsedList "binary"
   binaryWrapper <- fromMaybe False <$> takeFieldMaybe "binary_wrapper"
   binaryPaths <- takeCollapsedList "binary_path"
@@ -61,7 +55,7 @@ takeArchive = do
 
 archiveToJSON :: ArchiveFields -> [Pair]
 archiveToJSON p =
-  [ "raw" .= maybe (Bool False) String p.raw
+  [ "raw" .= p.raw
   , "binary" .= p.binaries
   , "binary_wrapper" .= p.binaryWrapper
   , "binary_path" .= p.binaryPaths
