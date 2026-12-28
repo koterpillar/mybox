@@ -13,7 +13,7 @@ packages:
     hackage: tar-0.7.1.0
 snapshots:
 - completed:
-    sha256: 23ca502764e6221a9ee18f62277b244f0c1aecbe528ed14dd514c4627add249c
-    size: 849491
-    url: https://raw.githubusercontent.com/commercialhaskell/stackage-snapshots/master/lts/25/2.yaml
-  original: lts-25.2
+    sha256: 07e9f48f6c4b1441d76363880b901fbddda568661cb0407c3a1a9cb3ca6cfb30
+    size: 849497
+    url: https://raw.githubusercontent.com/commercialhaskell/stackage-snapshots/master/lts/25/3.yaml
+  original: lts-25.3
