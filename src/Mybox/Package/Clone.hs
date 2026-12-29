@@ -91,7 +91,7 @@ cpLocalVersion p = do
 cpRemoteVersion :: App es => ClonePackage -> Eff es (Maybe Version)
 cpRemoteVersion p = do
   prerequisites
-  fmap Version <$> drvRepoBranchVersion (cpRemote p) p.branch
+  drvRepoBranchVersion (cpRemote p) p.branch
 
 cpDefaultRemote :: Text
 cpDefaultRemote = "origin"

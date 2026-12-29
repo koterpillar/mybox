@@ -139,7 +139,7 @@ remoteVersionPython :: App es => PythonPackage -> Eff es (Maybe Version)
 remoteVersionPython p = do
   prerequisites p
   case repo p of
-    Just (r, b) -> fmap Version <$> drvRepoBranchVersion r b
+    Just (r, b) -> drvRepoBranchVersion r b
     Nothing -> do
       result <-
         uv drvRunOutput ["run", "--no-project", "--with", "pip", "python", "-m", "pip", "index", "versions", p.name]

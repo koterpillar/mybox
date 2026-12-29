@@ -154,12 +154,16 @@ spec = do
         `shouldBe` Just (Version "Wed, 21 Oct 2015 07:28:00 GMT")
     it "returns Nothing when neither validator is present" $
       urlVersion [("etag", ""), ("last-modified", "")] `shouldBe` Nothing
-  describe "drvRepoBranchVersion" $
-    it "returns Nothing when a successful lookup finds no matching ref" $ do
-      let repo = "https://example.com/repo.git"
-          ref = "missing"
-          respond args = "" <$ guard (args == "git" :| ["ls-remote", repo, ref])
-      runPureEff (pureDriver respond $ drvRepoBranchVersion repo (Just ref)) `shouldBe` Nothing
+  describe "drvRepoBranchVersion" $ do
+    let repo = "https://example.com/repo.git"
+        branch = "main"
+        branchVersion output = runPureEff $ pureDriver (respond output) $ drvRepoBranchVersion repo (Just branch)
+        respond output args = output <$ guard (args == "git" :| ["ls-remote", repo, branch])
+    it "returns the commit hash as the branch version" $
+      branchVersion "016c0dec016c0dec016c0dec016c0dec016c0dec\trefs/heads/main"
+        `shouldBe` Just (Version "016c0dec016c0dec016c0dec016c0dec016c0dec")
+    it "returns Nothing when a successful lookup finds no matching ref" $
+      branchVersion "" `shouldBe` Nothing
   describe "drvHttpGet" $ do
     let page = "http://deb.debian.org/"
     let page404 = "http://deb.debian.org/nonexistent"

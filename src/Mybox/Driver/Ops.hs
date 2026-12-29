@@ -259,14 +259,14 @@ drvRepoBranchVersion ::
   Text ->
   -- | Branch
   Maybe Text ->
-  Eff es (Maybe Text)
+  Eff es (Maybe Version)
 drvRepoBranchVersion repo_ branch_ = do
   let repo = stripPrefix_ "git+" repo_
   let branch = fromMaybe "HEAD" branch_
   output <- drvRunOutput $ "git" :| ["ls-remote", repo, branch]
   case Text.words output of
     [] -> pure Nothing
-    [ref, _] -> pure $ Just ref
+    [ref, _] -> pure $ Just $ Version ref
     _ -> terror $ "Failed to parse git ls-remote output: " <> output
 
 drvArchitecture :: Driver :> es => Eff es Architecture
