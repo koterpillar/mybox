@@ -244,20 +244,23 @@ drvRedirectLocation :: Driver :> es => Text -> Eff es Text
 drvRedirectLocation = drvUrlProperty "%{url_effective}"
 
 drvUrlProperty :: Driver :> es => Text -> Text -> Eff es Text
-drvUrlProperty property = drvRunOutput . curl ["--head", "-o", "/dev/null", "--write-out", property]
+drvUrlProperty property url = fromMaybe "" . listToMaybe <$> drvUrlProperties [property] url
+
+-- | Read single-line curl write-out properties in order, preserving empty values.
+drvUrlProperties :: Driver :> es => [Text] -> Text -> Eff es [Text]
+drvUrlProperties [] _ = pure []
+drvUrlProperties properties url =
+  map Text.strip . Text.splitOn "\n" . Text.decodeUtf8
+    <$> drvRunOutputBinary (curl ["--head", "-o", "/dev/null", "--write-out", Text.intercalate "\n" properties] url)
 
 drvUrlVersion :: Driver :> es => Text -> Eff es (Maybe Version)
-drvUrlVersion url = do
-  -- Keep the separator even when either header is absent.
-  headers <-
-    Text.decodeUtf8
-      <$> drvRunOutputBinary (curl ["--head", "-o", "/dev/null", "--write-out", "%header{etag}\n%header{last-modified}"] url)
-  let (etagHeader, modifiedHeader) = Text.breakOn "\n" headers
-      etag = Text.strip etagHeader
-      lastModified = Text.strip $ Text.drop 1 modifiedHeader
-      version = if Text.null etag then lastModified else etag
-      releasedAt = parseTimeM True defaultTimeLocale rfc822DateFormat $ Text.unpack lastModified
-  pure $ Version{version, releasedAt} <$ guard (not $ Text.null version)
+drvUrlVersion url =
+  drvUrlProperties ["%header{etag}", "%header{last-modified}"] url >>= \case
+    [etag, lastModified] -> do
+      let version = if Text.null etag then lastModified else etag
+          releasedAt = parseTimeM True defaultTimeLocale rfc822DateFormat $ Text.unpack lastModified
+      pure $ Version{version, releasedAt} <$ guard (not $ Text.null version)
+    _ -> terror $ "Unexpected URL version response for " <> url
 
 drvRepoBranchVersion ::
   Driver :> es =>

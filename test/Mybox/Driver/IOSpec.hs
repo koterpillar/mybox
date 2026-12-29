@@ -137,6 +137,12 @@ spec = do
         drvGithubToken >>= (`shouldBe` Nothing)
       it "returns Nothing when 'gh' is missing" $ unsetEnvToken $ do
         drvGithubToken >>= (`shouldBe` Nothing)
+  describe "drvRedirectLocation" $
+    it "reads a single URL property" $ do
+      let url = "https://example.com/file"
+          target = "https://example.com/redirected"
+          respond args = target <$ guard (args == curl ["--head", "-o", "/dev/null", "--write-out", "%{url_effective}"] url)
+      runPureEff (pureDriver respond $ drvRedirectLocation url) `shouldBe` target
   describe "drvUrlVersion" $ do
     let url = "https://example.com/file"
         lastModified = "Wed, 21 Oct 2015 07:28:00 GMT"
