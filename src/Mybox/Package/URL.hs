@@ -47,9 +47,9 @@ instance PackageName URLPackage where
   splitName = first urlName . genericSplitName' @'[] @'["url"]
 
 instance ArchivePackage URLPackage where
-  archiveUrl p = pure p.url
+  archiveUrl p _ = pure p.url
 
 instance Package URLPackage where
   remoteVersions p = maybeToList <$> drvUrlVersion p.url
   localVersion = manualVersion
-  install = manualVersionInstall $ const . installWithPost archiveInstall
+  install = manualVersionInstall $ installWithPost archiveInstall

@@ -90,11 +90,12 @@ binariesFromPackageJson :: NPMPackage -> PackageJsonBin -> Set Text
 binariesFromPackageJson p packageJson =
   either (const $ Set.singleton $ Text.takeWhileEnd (/= '/') p.name) id packageJson.bin
 
-npmInstall :: App es => NPMPackage -> Eff es ()
-npmInstall p = do
+npmInstall :: App es => NPMPackage -> Version -> Eff es ()
+npmInstall p v = do
   prerequisites
 
-  let npmExec args = ("npm" :| ["exec", "--yes", "--package", p.name, "--"]) <> args
+  let packageSpec = p.name <> "@" <> v.version
+      npmExec args = ("npm" :| ["exec", "--yes", "--package", packageSpec, "--"]) <> args
 
   -- Implicitly install the package
   drvRun $ npmExec ("true" :| [])
@@ -133,4 +134,4 @@ npmInstall p = do
 instance Package NPMPackage where
   localVersion = manualVersion
   remoteVersions = viewVersion
-  install = installWithPost $ manualVersionInstall $ const . npmInstall
+  install = installWithPost $ manualVersionInstall npmInstall

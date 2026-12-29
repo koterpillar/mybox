@@ -128,7 +128,7 @@ spec = do
             p = (mkAgentSettingsPackage "tools" $ Rovo :| []){settings = AgentSettings [] [] [testCommand Prefix "git status"]}
         drvMkdir settings.dirname
         drvRun $ shellRaw $ "printf '%s' " <> shellQuote original <> " > " <> shellQuote settings.text
-        install p
+        install p =<< requireRemoteVersion p
         updated <- drvReadBinaryFile settings
         value <- Yaml.decodeThrow updated
         ((value :: Value) Lens.^? Lens.key "note") `shouldBe` Just (String "keep these newlines\n\n")
@@ -139,7 +139,7 @@ spec = do
               p = (mkAgentSettingsPackage "tools" $ agent :| []){settings = AgentSettings [] [] [testCommand Prefix "git status"]}
           drvWriteFile settings "{"
           original <- drvReadBinaryFile settings
-          install p
+          install p =<< requireRemoteVersion p
           drvReadBinaryFile settings >>= (`shouldBe` original)
     it "preserves YAML comments and formatting when no grants are requested" $
       drvTempDir $ \home -> stubDriver (homeDriver home) $ do
@@ -148,12 +148,12 @@ spec = do
             p = mkAgentSettingsPackage "tools" (Rovo :| [])
         drvWriteFile settings original
         originalBytes <- drvReadBinaryFile settings
-        install p
+        install p =<< requireRemoteVersion p
         drvReadBinaryFile settings >>= (`shouldBe` originalBytes)
     it "writes each agent directly before moving to the next" $
       drvTempDir $ \home -> stubDriver (homeDriver home) $ do
         let p = (mkAgentSettingsPackage "tools" $ Claude :| [Rovo]){settings = AgentSettings [mkPath "code"] [] []}
-        install p `shouldThrow` anyException
+        (install p =<< requireRemoteVersion p) `shouldThrow` anyException
         drvIsFile (home <//> mkPath @Rel ".claude/settings.json") >>= (`shouldBe` True)
     it "reinstalls only when the package hash changes" $
       drvTempDir $ \home -> stubDriver (homeDriver home) $ do

@@ -160,10 +160,13 @@ remoteVersionsPython p = do
         uv drvRunOutput ["run", "--no-project", "--with", "pip", "python", "-m", "pip", "index", "versions", p.name]
       pure $ parseIndexVersions result
 
-pythonInstall :: App es => PythonPackage -> Eff es ()
-pythonInstall p = do
+pythonInstall :: App es => PythonPackage -> Version -> Eff es ()
+pythonInstall p v = do
   prerequisites p
-  uv drvRun ["tool", "install", "--force", "--upgrade", p.name]
+  let requirement = case repo p of
+        Nothing -> p.name <> "==" <> v.version
+        Just (url, _) -> "git+" <> url <> "@" <> v.version
+  uv drvRun ["tool", "install", "--force", "--upgrade", requirement]
   metadata_ <- getInstalled p
   tools <- toolsDir
   for_ metadata_ $ \metadata -> do
@@ -177,4 +180,4 @@ pythonInstall p = do
 instance Package PythonPackage where
   localVersion = localVersionPython
   remoteVersions = remoteVersionsPython
-  install = installWithPost $ manualVersionInstall $ const . pythonInstall
+  install = installWithPost $ manualVersionInstall pythonInstall

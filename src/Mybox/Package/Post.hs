@@ -3,6 +3,7 @@ module Mybox.Package.Post (PackagePost, takePost, postToJSON, runPost, installWi
 import Mybox.Aeson
 import Mybox.Driver
 import Mybox.Prelude
+import Mybox.Version
 
 type PackagePost p = HasField "post" p [Text]
 
@@ -15,5 +16,5 @@ postToJSON p = ["post" .= p.post]
 runPost :: (Driver :> es, PackagePost p) => p -> Eff es ()
 runPost p = for_ p.post $ drvRun . shellRaw
 
-installWithPost :: (Driver :> es, PackagePost p) => (p -> Eff es ()) -> p -> Eff es ()
-installWithPost f p = f p >> runPost p
+installWithPost :: (Driver :> es, PackagePost p) => (p -> Version -> Eff es ()) -> p -> Version -> Eff es ()
+installWithPost f p v = f p v >> runPost p

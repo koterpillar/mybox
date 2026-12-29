@@ -65,8 +65,8 @@ flatpak :: forall s. IsSystemPackage s => Installer
 flatpak =
   Installer
     { storeKey = "flatpak"
-    , install_ = flatpakInstall @s
+    , install_ = const . flatpakInstall @s
     , installURL = iURLNotImplemented
-    , upgrade_ = flatpakInstall @s
+    , upgrade_ = const . flatpakInstall @s
     , getPackageInfo = flatpakPackageInfo @s
     }

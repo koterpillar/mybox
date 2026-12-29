@@ -2,7 +2,6 @@ module Mybox.Package.ManualVersion.Internal where
 
 import Mybox.Aeson
 import Mybox.Driver
-import Mybox.Effects
 import Mybox.Package.Class
 import Mybox.Prelude
 import Mybox.Tracker
@@ -23,10 +22,9 @@ manualVersion p = do
       trkAdd p vf
       fmap (.version) <$> jsonDecode @Version "install record" <$> drvReadFile vf
 
-manualVersionInstall :: (App es, Package p) => (p -> Text -> Eff es ()) -> p -> Eff es ()
-manualVersionInstall installAct p = do
-  v <- requireRemoteVersion p
-  installAct p v.version
+manualVersionInstall :: (Driver :> es, PackageName p, ToJSON p, Tracker :> es) => (p -> Version -> Eff es ()) -> p -> Version -> Eff es ()
+manualVersionInstall installAct p v = do
+  installAct p v
   vf <- versionFile p
   drvWriteBinaryFile vf $ encode v
   trkAdd p vf

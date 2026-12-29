@@ -15,6 +15,7 @@ import Mybox.Package.Root
 import Mybox.Package.System
 import Mybox.Prelude
 import Mybox.Tracker
+import Mybox.Version
 
 data ArchiveFields = ArchiveFields
   { raw :: Maybe Text
@@ -65,7 +66,7 @@ archiveToJSON p =
   ]
 
 class (HasField "archive" p ArchiveFields, PackageName p) => ArchivePackage p where
-  archiveUrl :: forall es. App es => p -> Eff es Text
+  archiveUrl :: forall es. App es => p -> Version -> Eff es Text
 
 aDirectory :: (ArchivePackage p, Driver :> es) => p -> Eff es (Path Abs)
 aDirectory p = do
@@ -88,9 +89,9 @@ aExtract p url archiveFile = do
       when (path.basename `elem` p.archive.binaries) $
         drvMakeExecutable path
 
-archiveInstall :: (App es, ArchivePackage p) => p -> Eff es ()
-archiveInstall p = do
-  url <- archiveUrl p
+archiveInstall :: (App es, ArchivePackage p) => p -> Version -> Eff es ()
+archiveInstall p v = do
+  url <- archiveUrl p v
   drvTempDownload url $ \archiveFile -> do
     target <- aDirectory p
     trkAdd p target

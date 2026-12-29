@@ -109,4 +109,4 @@ shellInstall p = do
 instance Package ShellPackage where
   localVersion = shellLocalVersion
   remoteVersions = fmap (pure . mkVersion) . shellRemoteVersion
-  install = installWithPost shellInstall
+  install = installWithPost $ const . shellInstall

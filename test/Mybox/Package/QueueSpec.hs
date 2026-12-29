@@ -47,7 +47,7 @@ instance ToJSON ActionPackage where
 instance Package ActionPackage where
   remoteVersions _ = pure [mkVersion "1"]
   localVersion _ = pure Nothing
-  install p = do
+  install p _ = do
     queueInstallMany p.deps
     d <- destinationPath p
     drvRun $ "sleep" :| [p.delayS]

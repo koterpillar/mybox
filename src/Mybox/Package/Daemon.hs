@@ -159,4 +159,4 @@ daemonRemoteVersion _ = pure "daemon"
 instance Package DaemonPackage where
   localVersion = daemonLocalVersion
   remoteVersions = fmap (pure . mkVersion) . daemonRemoteVersion
-  install = installWithPost daemonInstall
+  install = installWithPost $ const . daemonInstall

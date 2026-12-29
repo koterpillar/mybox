@@ -31,9 +31,9 @@ instance Package DummyPackage where
     let file = home <//> dummyVersionFile
     ifM (drvIsFile file) (pure . mkVersion <$> drvReadFile file) (pure [])
   localVersion = manualVersion
-  install = manualVersionInstall $ \_ _ -> do
+  install = manualVersionInstall $ \_ v -> do
     home <- drvHome
-    drvWriteFile (home <//> installLogFile) ""
+    drvWriteBinaryFile (home <//> installLogFile) $ encode v
 
 setRemoteVersion :: Driver :> es => Text -> Eff es ()
 setRemoteVersion v = do
@@ -63,11 +63,15 @@ spec = do
       setRemoteVersion "version1"
       localVersion pkg >>= (`shouldBe` Nothing)
     it "fails before installing or recording a package without a remote version" $ do
-      install pkg `shouldThrow` errorCall "No remote version for dummy"
+      ensureInstalled pkg `shouldThrow` errorCall "No remote version for dummy"
       hasInstallLog >>= (`shouldBe` False)
       localVersion pkg >>= (`shouldBe` Nothing)
-    it "installs and is reported installed after installation" $ do
-      setRemoteVersion "version1"
-      install pkg
-      hasInstallLog >>= (`shouldBe` True)
+    it "passes the selected version to the installer and records it with its release date" $ do
+      let selected = Version "version1" (Just $ read "2025-09-16 07:08:09 UTC")
+      setRemoteVersion "version2"
+      install pkg selected
+      home <- drvHome
+      drvReadFile (home <//> installLogFile) >>= jsonDecode "installer version" >>= (`shouldBe` selected)
+      vf <- versionFile pkg
+      drvReadFile vf >>= jsonDecode "install record" >>= (`shouldBe` selected)
       localVersion pkg >>= (`shouldBe` Just "version1")

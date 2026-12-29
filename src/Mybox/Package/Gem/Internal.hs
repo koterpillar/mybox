@@ -73,8 +73,8 @@ viewVersion p = do
 gemEnv :: Path Abs -> Args -> Args
 gemEnv home = env [("GEM_HOME", home.text), ("GEM_PATH", home.text)]
 
-gemInstall :: App es => GemPackage -> Text -> Eff es ()
-gemInstall p version = do
+gemInstall :: App es => GemPackage -> Version -> Eff es ()
+gemInstall p Version{version} = do
   gem <- ensureGem
   state <- drvMyboxState
   let home = state </> "gems" </> pathname p </> version

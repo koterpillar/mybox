@@ -6,17 +6,22 @@ import Data.Text qualified as Text
 import Mybox.Driver
 import Mybox.Installer.Class
 import Mybox.Prelude
+import Mybox.Version
 
-aptInstall :: Driver :> es => Text -> Eff es ()
-aptInstall package = do
+aptInstall :: Driver :> es => Text -> Maybe Version -> Eff es ()
+aptInstall package selected = do
   sudo' <- mkSudo
   drvRunSilent
     $ sudo'
     $ env [("DEBIAN_FRONTEND", "noninteractive")]
-    $ "apt" :| ["install", "-y", package]
+    $ "apt" :| (["install", "-y"] <> target)
+ where
+  target = case selected of
+    Nothing -> [package]
+    Just v -> ["--allow-downgrades", package <> "=" <> v.version]
 
 aptInstallURL :: Driver :> es => Text -> Eff es ()
-aptInstallURL url = drvTempDownload url $ \path -> drvTempRename "package.deb" path $ aptInstall . (.text)
+aptInstallURL url = drvTempDownload url $ \path -> drvTempRename "package.deb" path $ \deb -> aptInstall deb.text Nothing
 
 parseAptCacheOutput :: Text -> Maybe Text
 parseAptCacheOutput output = listToMaybe $ do

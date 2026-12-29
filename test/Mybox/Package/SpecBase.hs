@@ -126,8 +126,9 @@ packageSpecGen name makePS = do
         preexistingFiles <- trackableFiles s
         ((), ts) <-
           stateTracker mempty $ runInstallQueue $ do
-            install p
-            checkVersionMatches p
+            selected <- requireRemoteVersion p
+            install p selected
+            localVersion p >>= (`shouldBe` Just selected.version)
         checkAllTracked s preexistingFiles ts.state
         checkInstalled_ s
 
@@ -154,9 +155,3 @@ checkAllTracked s preexisting ts = do
   let missing = Set.filter (\path -> not $ any (`pUnder` path) tracked) new
   let sample = Set.take 10 missing
   sample `shouldBe` Set.empty
-
-checkVersionMatches :: (App es, IOE :> es, Package p) => p -> Eff es ()
-checkVersionMatches p = do
-  remote <- requireRemoteVersion p
-  local <- localVersion p
-  local `shouldBe` Just remote.version
