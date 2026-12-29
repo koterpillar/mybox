@@ -75,14 +75,15 @@ systemLocalVersion p = case p.url of
     fmap (autoUpdateVersion p) <$> iInstalledVersion installer p.name
   Just _ -> manualVersion p
 
-systemInstall :: App es => SystemPackage -> Eff es ()
-systemInstall p = do
+systemInstall :: App es => SystemPackage -> Version -> Eff es ()
+systemInstall p v = do
   installer <- systemInstaller p
   case p.url of
     Nothing -> do
       alreadyInstalled <- isJust <$> systemLocalVersion p
-      (if alreadyInstalled then iUpgrade else iInstall) installer p.name
-    Just url -> manualVersionInstall (const . const $ iInstallURL installer url) p
+      let selected = v <$ guard (v.version /= "latest")
+      (if alreadyInstalled then iUpgrade else iInstall) installer p.name selected
+    Just url -> manualVersionInstall (const . const $ iInstallURL installer url) p v
 
 instance Package SystemPackage where
   localVersion = systemLocalVersion

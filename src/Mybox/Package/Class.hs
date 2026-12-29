@@ -37,7 +37,7 @@ class
   remoteVersionSource pkg = lift (remoteVersions pkg) >>= yieldMany
 
   localVersion :: App es => a -> Eff es (Maybe Text)
-  install :: App es => a -> Eff es ()
+  install :: App es => a -> Version -> Eff es ()
 
   {-# MINIMAL (remoteVersions | remoteVersionSource), localVersion, install #-}
 
@@ -48,28 +48,32 @@ requireRemoteVersion pkg =
     Nothing -> terror $ "No remote version for " <> getName pkg
 
 isInstalled :: (App es, Package a) => a -> Eff es Bool
-isInstalled pkg = do
+isInstalled = fmap fst . checkVersion
+
+-- | Return whether the local installation matches the current package
+-- definition and the first remote version, along with that version.
+checkVersion :: (App es, Package a) => a -> Eff es (Bool, Version)
+checkVersion pkg =
+  liftA2
+    (\local remote -> (local == Just remote.version, remote))
+    (checkedLocalVersion pkg)
+    (requireRemoteVersion pkg)
+
+checkedLocalVersion :: (App es, Package a) => a -> Eff es (Maybe Text)
+checkedLocalVersion pkg = do
   lh <- localHash pkg
-  if lh /= pkgHash pkg
-    then pure False
-    else do
-      lv <- localVersion pkg
-      case lv of
-        Nothing -> pure False
-        Just lv' -> do
-          rv <- requireRemoteVersion pkg
-          pure $ lv' == rv.version
+  if lh == pkgHash pkg then localVersion pkg else pure Nothing
 
 ensureInstalled :: (App es, Package a) => a -> Eff es ()
 ensureInstalled pkg = trkTry pkg $
   flip withException (displayBanner . bannerFailed (getName pkg)) $ do
-    installed <- displayBannerWhile (bannerChecking $ getName pkg) $ isInstalled pkg
+    (installed, selected) <- displayBannerWhile (bannerChecking $ getName pkg) $ checkVersion pkg
     if installed
       then do
         displayBanner $ bannerUnchanged $ getName pkg
         trkSkip pkg
       else do
         displayBannerWhile (bannerInstalling $ getName pkg) $ do
-          install pkg
+          install pkg selected
           writeHash pkg
         displayBanner $ bannerModified $ getName pkg

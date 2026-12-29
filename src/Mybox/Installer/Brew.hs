@@ -36,7 +36,7 @@ instance IsSystemPackage s => Package (BrewBootstrap s) where
     dir <- homebrewDirectory
     exists <- drvIsDir dir
     pure $ if exists then Just "homebrew" else Nothing
-  install BrewBootstrap = do
+  install BrewBootstrap _ = do
     ensureGit_ @s
     drvTempDownload "https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh" $ \installSh -> do
       drvMakeExecutable installSh
@@ -131,8 +131,8 @@ brew :: forall s. IsSystemPackage s => Installer
 brew =
   Installer
     { storeKey = "brew"
-    , install_ = brewInstall @s Install
+    , install_ = const . brewInstall @s Install
     , installURL = iURLNotImplemented
-    , upgrade_ = brewInstall @s Upgrade
+    , upgrade_ = const . brewInstall @s Upgrade
     , getPackageInfo = brewPackageInfo @s
     }

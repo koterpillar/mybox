@@ -1,7 +1,5 @@
 module Mybox.Package.Clone (ClonePackage (..), mkClonePackage) where
 
-import Data.Text qualified as Text
-
 import Mybox.Aeson
 import Mybox.Driver
 import Mybox.Effects
@@ -99,8 +97,8 @@ cpDefaultRemote = "origin"
 cpRemoteBranch :: Text -> Text
 cpRemoteBranch b = cpDefaultRemote <> "/" <> b
 
-cpInstall :: App es => ClonePackage -> Eff es ()
-cpInstall p = do
+cpInstall :: App es => ClonePackage -> Version -> Eff es ()
+cpInstall p v = do
   prerequisites
   destination <- destinationPath p
   exists <- drvIsDir $ destination </> ".git"
@@ -114,12 +112,12 @@ cpInstall p = do
     case p.branch of
       Just branch -> pure $ cpRemoteBranch branch
       Nothing -> cpRevParse (cpRemoteBranch "HEAD") True p
-  let branch = Text.takeWhileEnd (/= '/') remoteBranch
+  let branch = stripPrefix_ (cpDefaultRemote <> "/") remoteBranch
   cpRunGit ["fetch", "--no-tags", cpDefaultRemote, branch] p
   currentBranch <- cpRevParse "HEAD" True p
   when (currentBranch /= branch) $ cpRunGit ["switch", branch] p
   trkAdd p destination
-  cpRunGit ["reset", "--hard", remoteBranch] p
+  cpRunGit ["reset", "--hard", v.version, "--"] p
 
 instance Package ClonePackage where
   localVersion = cpLocalVersion

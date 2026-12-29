@@ -57,11 +57,11 @@ instance Package TestPackage where
     drvIsFile tf >>= \case
       False -> pure Nothing
       True -> Just <$> drvReadFile tf
-  install p
+  install p v
     | p.error_ = throwString "Error"
     | otherwise = do
         tf <- testFile
-        drvWriteFile tf p.flavour
+        drvWriteFile tf v.version
         trkAdd p tf
 
 run_ ::

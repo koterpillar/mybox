@@ -44,8 +44,8 @@ macOS :: Installer
 macOS =
   Installer
     { storeKey = "macos"
-    , install_ = macOSNotImplemented
+    , install_ = const . macOSNotImplemented
     , installURL = macOSInstallURL
-    , upgrade_ = macOSNotImplemented
+    , upgrade_ = const . macOSNotImplemented
     , getPackageInfo = macOSNotImplemented
     }

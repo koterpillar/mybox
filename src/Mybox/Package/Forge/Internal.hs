@@ -141,6 +141,12 @@ latestRelease p =
     Left (404, _) -> pure Nothing
     r -> handleAPIError r >>= jsonDecode "Release"
 
+releaseByVersion :: (AppDisplay :> es, Driver :> es) => ForgePackage -> Version -> Eff es Release
+releaseByVersion p version =
+  api p ("/releases/" <> version.version)
+    >>= handleAPIError
+    >>= jsonDecode "Release"
+
 wantRelease :: ForgePackage -> Release -> Bool
 wantRelease p r =
   not r.prerelease
@@ -184,18 +190,18 @@ ghFilters p = do
   os <- drvOS
   pure $ toFilters p.filters <> environmentFilters arch os
 
-artifact :: (AppDisplay :> es, Driver :> es) => ForgePackage -> Eff es ReleaseArtifact
-artifact p = do
-  r <- runConduit (releaseCandidates p .| headC) `fromMaybeOrMM` terror ("No releases found for " <> p.repo)
+artifact :: (AppDisplay :> es, Driver :> es) => ForgePackage -> Version -> Eff es ReleaseArtifact
+artifact p v = do
+  r <- releaseByVersion p v
   fs <- ghFilters p
   throwLeft $ choose_ (map (. (.name)) fs) r.assets
 
 instance ArchivePackage ForgePackage where
-  archiveUrl p = (.browser_download_url) <$> artifact p
+  archiveUrl p v = (.browser_download_url) <$> artifact p v
 
 instance Package ForgePackage where
   remoteVersionSource p = releaseCandidates p .| mapC toVersion
    where
     toVersion r = Version{version = Text.pack $ show r.id, releasedAt = r.published_at}
   localVersion = manualVersion
-  install = manualVersionInstall $ const . installWithPost archiveInstall
+  install = manualVersionInstall $ installWithPost archiveInstall

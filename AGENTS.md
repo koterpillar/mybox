@@ -14,6 +14,8 @@ Pre-requisites:
 - Do not use explicit import lists, especially for internal modules, unless
   there are name conflicts. Import commonly conflicted modules qualified (e.g.,
   `import Data.Set qualified as Set`).
+- Use unqualified imports for unambiguous names (e.g., `liftA2` and `mapC`)
+  when they require an import.
 - Use the custom `Prelude` (`Mybox.Prelude`) for common imports and utilities.
 - Use pattern matching, guards, and monadic control flow (`unlessM`, `whenM`, etc.) extensively.
 - Provide type signatures for all top-level functions.

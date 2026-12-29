@@ -258,9 +258,13 @@ spec = do
       version <- stubDriver (respond preferred $ error "Unexpected release history request") $ requireRemoteVersion $ mkSomePackage pkg
       version `shouldBe` version42
 
-    it "uses the preferred release's artifact without fetching history" $ do
-      url <- stubDriver (respond preferred $ error "Unexpected release history request") $ archiveUrl pkg
-      url `shouldBe` assetUrl 42
+    it "fetches an explicitly selected release by ID" $ do
+      let respondById args
+            | (releasesUrl <> "/43") `elem` args = Just $ jsonEncode other <> "\n200"
+            | ("curl" :| _) <- args = error "Unexpected release lookup"
+            | otherwise = Nothing
+      url <- stubDriver respondById $ archiveUrl pkg version43
+      url `shouldBe` assetUrl 43
 
     it "returns no remote version when there are no releases" $ do
       let nixos = mkForgePackage "NixOS/nixpkgs"

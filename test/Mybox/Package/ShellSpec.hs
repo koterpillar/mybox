@@ -73,8 +73,10 @@ spec = do
   describe "validation" $
     onlyIf "Shell validation tests require Docker environment" inDocker $
       withEff (nullTracker . runInstallQueue) $ do
-        it "fails when shell does not exist" $
-          install (mkShellPackage $ pRoot </> "bin" </> "xxxxxxxx") `shouldThrow` anyException
+        it "fails when shell does not exist" $ do
+          let p = mkShellPackage $ pRoot </> "bin" </> "xxxxxxxx"
+          (install p =<< requireRemoteVersion p) `shouldThrow` anyException
 
-        it "fails when shell is not executable" $
-          install (mkShellPackage $ pRoot </> "etc" </> "shells") `shouldThrow` anyException
+        it "fails when shell is not executable" $ do
+          let p = mkShellPackage $ pRoot </> "etc" </> "shells"
+          (install p =<< requireRemoteVersion p) `shouldThrow` anyException

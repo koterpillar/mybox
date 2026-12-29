@@ -78,4 +78,4 @@ brewRepoInstall p =
 instance Package BrewRepo where
   remoteVersions _ = pure [mkVersion "installed"]
   localVersion = brewRepoLocalVersion
-  install = installWithPost brewRepoInstall
+  install = installWithPost $ const . brewRepoInstall

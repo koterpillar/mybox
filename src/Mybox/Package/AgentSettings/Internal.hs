@@ -57,7 +57,7 @@ instance PackageName AgentSettingsPackage where
 instance Package AgentSettingsPackage where
   remoteVersions _ = pure [mkVersion "configured"]
   localVersion _ = pure $ Just "configured"
-  install p = drvAtomic "agent-settings" $ do
+  install p _ = drvAtomic "agent-settings" $ do
     home <- drvHome
     for_ (nubOrd $ toList p.agents) $ \case
       Claude -> installAgent ClaudeConfig home p.settings

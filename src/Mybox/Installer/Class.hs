@@ -7,6 +7,7 @@ import Mybox.Driver.Class
 import Mybox.Effects
 import Mybox.Prelude
 import Mybox.Stores
+import Mybox.Version
 
 data PackageVersion = PackageVersion
   { installed :: Maybe Text
@@ -21,9 +22,10 @@ instance ToJSON PackageVersion where
 
 data Installer = Installer
   { storeKey :: Text
-  , install_ :: forall es. App es => Text -> Eff es ()
+  , install_ :: forall es. App es => Text -> Maybe Version -> Eff es ()
+  -- ^ 'Nothing' lets the installer select a version, as for system packages with @auto_updates: true@.
   , installURL :: forall es. App es => Text -> Eff es ()
-  , upgrade_ :: forall es. App es => Text -> Eff es ()
+  , upgrade_ :: forall es. App es => Text -> Maybe Version -> Eff es ()
   , getPackageInfo :: forall es. App es => Maybe Text -> Eff es (Map Text PackageVersion)
   }
 
@@ -67,9 +69,9 @@ iCombineLatestInstalled latest installed =
     )
     latest
 
-iInstall :: App es => Installer -> Text -> Eff es ()
-iInstall i package = do
-  iLocked i $ install_ i package
+iInstall :: App es => Installer -> Text -> Maybe Version -> Eff es ()
+iInstall i package v = do
+  iLocked i $ install_ i package v
   iInvalidate i package
 
 iInstallURL :: App es => Installer -> Text -> Eff es ()
@@ -78,9 +80,9 @@ iInstallURL i url = iLocked i $ installURL i url
 iURLNotImplemented :: Text -> Eff es ()
 iURLNotImplemented _ = terror "Installation from URL is not implemented for this installer."
 
-iUpgrade :: App es => Installer -> Text -> Eff es ()
-iUpgrade i package = do
-  iLocked i $ upgrade_ i package
+iUpgrade :: App es => Installer -> Text -> Maybe Version -> Eff es ()
+iUpgrade i package v = do
+  iLocked i $ upgrade_ i package v
   iInvalidate i package
 
 iInstalledVersion :: App es => Installer -> Text -> Eff es (Maybe Text)
