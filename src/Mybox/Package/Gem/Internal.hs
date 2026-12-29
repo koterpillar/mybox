@@ -67,9 +67,8 @@ viewVersion :: App es => GemPackage -> Eff es [Version]
 viewVersion p = do
   gem <- ensureGem
   result <- drvRunOutput $ gem.text :| ["specification", "--remote", "--yaml", p.name, "version"]
-  if Text.null result
-    then pure []
-    else pure . Version . (.version) <$> yamlDecode @GemVersion result
+  for [result | not (Text.null result)] $ \output ->
+    Version . (.version) <$> yamlDecode @GemVersion output
 
 gemEnv :: Path Abs -> Args -> Args
 gemEnv home = env [("GEM_HOME", home.text), ("GEM_PATH", home.text)]
