@@ -65,7 +65,7 @@ systemRemoteVersions :: App es => SystemPackage -> Eff es [Version]
 systemRemoteVersions p = case p.url of
   Nothing -> do
     installer <- systemInstaller p
-    pure . Version . autoUpdateVersion p <$> iLatestVersion installer p.name
+    pure . mkVersion . autoUpdateVersion p <$> iLatestVersion installer p.name
   Just url -> maybeToList <$> drvUrlVersion url
 
 systemLocalVersion :: App es => SystemPackage -> Eff es (Maybe Text)

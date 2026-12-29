@@ -76,6 +76,6 @@ brewRepoInstall p =
     False -> [tapName p, p.name_]
 
 instance Package BrewRepo where
-  remoteVersions _ = pure [Version "installed"]
+  remoteVersions _ = pure [mkVersion "installed"]
   localVersion = brewRepoLocalVersion
   install = installWithPost brewRepoInstall

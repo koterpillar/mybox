@@ -251,7 +251,7 @@ drvUrlVersion url =
  where
   header name = do
     value <- drvUrlProperty ("%header{" <> name <> "}") url
-    pure $ Version value <$ guard (not $ Text.null value)
+    pure $ mkVersion value <$ guard (not $ Text.null value)
 
 drvRepoBranchVersion ::
   Driver :> es =>
@@ -266,7 +266,7 @@ drvRepoBranchVersion repo_ branch_ = do
   output <- drvRunOutput $ "git" :| ["ls-remote", repo, branch]
   case Text.words output of
     [] -> pure Nothing
-    [ref, _] -> pure $ Just $ Version ref
+    [ref, _] -> pure $ Just $ mkVersion ref
     _ -> terror $ "Failed to parse git ls-remote output: " <> output
 
 drvArchitecture :: Driver :> es => Eff es Architecture

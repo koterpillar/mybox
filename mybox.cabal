@@ -143,6 +143,7 @@ library
     , scalpel
     , terminal-size
     , text
+    , time
     , tomland
     , typed-process
     , unix
@@ -193,6 +194,7 @@ executable mybox
     , scalpel
     , terminal-size
     , text
+    , time
     , tomland
     , typed-process
     , unix
@@ -315,6 +317,7 @@ test-suite tests
     , tar
     , terminal-size
     , text
+    , time
     , tomland
     , typed-process
     , unix

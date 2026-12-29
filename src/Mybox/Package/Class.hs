@@ -1,6 +1,7 @@
 module Mybox.Package.Class (
   Package (..),
   Version (..),
+  mkVersion,
   requireRemoteVersion,
   PackageName (..),
   getName,

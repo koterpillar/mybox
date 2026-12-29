@@ -2,6 +2,7 @@ module Mybox.Package.Forge.Internal where
 
 import Control.Monad.Writer
 import Data.Text qualified as Text
+import Data.Time.Clock
 
 import Mybox.Aeson
 import Mybox.Display
@@ -114,6 +115,7 @@ data Release = Release
   { id :: Int
   , tag_name :: Text
   , prerelease :: Bool
+  , published_at :: Maybe UTCTime
   , assets :: [ReleaseArtifact]
   }
   deriving (Generic, Show)
@@ -181,6 +183,8 @@ instance ArchivePackage ForgePackage where
   archiveUrl p = (.browser_download_url) <$> artifact p
 
 instance Package ForgePackage where
-  remoteVersions p = map (Version . Text.pack . show . (.id)) . maybeToList <$> release p
+  remoteVersions p = map toVersion . maybeToList <$> release p
+   where
+    toVersion r = Version{version = Text.pack $ show r.id, releasedAt = r.published_at}
   localVersion = manualVersion
   install = manualVersionInstall $ const . installWithPost archiveInstall

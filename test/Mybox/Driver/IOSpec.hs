@@ -148,10 +148,10 @@ spec = do
               , args == curl ["--head", "-o", "/dev/null", "--write-out", "%header{" <> header <> "}"] url
               ]
     it "uses ETag when present" $
-      urlVersion [("etag", "etag-1")] `shouldBe` Just (Version "etag-1")
+      urlVersion [("etag", "etag-1")] `shouldBe` Just (mkVersion "etag-1")
     it "falls back to Last-Modified" $
       urlVersion [("etag", ""), ("last-modified", "Wed, 21 Oct 2015 07:28:00 GMT")]
-        `shouldBe` Just (Version "Wed, 21 Oct 2015 07:28:00 GMT")
+        `shouldBe` Just (mkVersion "Wed, 21 Oct 2015 07:28:00 GMT")
     it "returns Nothing when neither validator is present" $
       urlVersion [("etag", ""), ("last-modified", "")] `shouldBe` Nothing
   describe "drvRepoBranchVersion" $ do
@@ -161,7 +161,7 @@ spec = do
         respond output args = output <$ guard (args == "git" :| ["ls-remote", repo, branch])
     it "returns the commit hash as the branch version" $
       branchVersion "016c0dec016c0dec016c0dec016c0dec016c0dec\trefs/heads/main"
-        `shouldBe` Just (Version "016c0dec016c0dec016c0dec016c0dec016c0dec")
+        `shouldBe` Just (mkVersion "016c0dec016c0dec016c0dec016c0dec016c0dec")
     it "returns Nothing when a successful lookup finds no matching ref" $
       branchVersion "" `shouldBe` Nothing
   describe "drvHttpGet" $ do

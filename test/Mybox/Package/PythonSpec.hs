@@ -34,9 +34,9 @@ spec = do
   describe "pip index version parsing" $ do
     it "keeps pip's preferred version first and preserves the order of the other versions" $
       parseIndexVersions "example (10.0)\nAvailable versions: 10.0, 9.9, 1.0\n"
-        `shouldBe` map Version ["10.0", "9.9", "1.0"]
+        `shouldBe` map mkVersion ["10.0", "9.9", "1.0"]
     it "uses the preferred version when the available versions line is absent" $
-      parseIndexVersions "example (10.0)" `shouldBe` [Version "10.0"]
+      parseIndexVersions "example (10.0)" `shouldBe` [mkVersion "10.0"]
     it "returns no versions without pip's version headline" $
       parseIndexVersions "" `shouldBe` []
 
@@ -46,8 +46,8 @@ spec = do
         it "gets version for existing package" $ do
           let package = mkPythonPackage "black"
           versions <- remoteVersions package
-          listToMaybe versions `shouldSatisfy` (>= Just (Version "25.0.0"))
-          listToMaybe versions `shouldSatisfy` (<= Just (Version "999.0.0"))
+          listToMaybe versions `shouldSatisfy` (>= Just (mkVersion "25.0.0"))
+          listToMaybe versions `shouldSatisfy` (<= Just (mkVersion "999.0.0"))
           length versions `shouldSatisfy` (> 1)
       it "fails for non-existent package" $ do
         let package = mkPythonPackage "xxxxxxxxxxxx"

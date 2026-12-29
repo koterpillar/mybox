@@ -29,7 +29,7 @@ instance Package DummyPackage where
   remoteVersions _ = do
     home <- drvHome
     let file = home <//> dummyVersionFile
-    ifM (drvIsFile file) (pure . Version <$> drvReadFile file) (pure [])
+    ifM (drvIsFile file) (pure . mkVersion <$> drvReadFile file) (pure [])
   localVersion = manualVersion
   install = manualVersionInstall $ \_ _ -> do
     home <- drvHome
@@ -48,7 +48,10 @@ hasInstallLog = do
 spec :: Spec
 spec = do
   describe "Version" $
-    jsonSpec @Version [(Nothing, "{\"version\": \"test\"}")]
+    jsonSpec @Version
+      [ (Just "without release datetime", "{\"version\": \"test\"}")
+      , (Just "with release datetime", "{\"version\": \"test\", \"releasedAt\": \"2025-09-16T07:08:09.123Z\"}")
+      ]
   describe "DummyPackage" $ do
     it "has name" $ do
       let pkg = DummyPackage "dummy"

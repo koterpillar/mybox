@@ -45,7 +45,7 @@ instance ToJSON ActionPackage where
       ]
 
 instance Package ActionPackage where
-  remoteVersions _ = pure [Version "1"]
+  remoteVersions _ = pure [mkVersion "1"]
   localVersion _ = pure Nothing
   install p = do
     queueInstallMany p.deps

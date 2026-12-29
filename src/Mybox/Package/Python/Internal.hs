@@ -147,7 +147,7 @@ parseIndexVersions output
             version <- Text.strip <$> Text.splitOn "," versions
             guard $ not $ Text.null version
             pure version
-       in map Version $ nubOrd $ latest : available
+       in map mkVersion $ nubOrd $ latest : available
   | otherwise = []
 
 remoteVersionsPython :: App es => PythonPackage -> Eff es [Version]

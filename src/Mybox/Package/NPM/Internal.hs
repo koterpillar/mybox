@@ -1,5 +1,6 @@
 module Mybox.Package.NPM.Internal where
 
+import Data.Aeson.Key qualified as Key
 import Data.Map qualified as Map
 import Data.Set qualified as Set
 import Data.Text qualified as Text
@@ -46,11 +47,24 @@ prerequisites = do
   for_ packages $ \package ->
     queueInstall $ mkSystemPackage package
 
+newtype NPMView = NPMView {versions :: [Version]}
+
+instance FromJSON NPMView where
+  parseJSON = withObject "npm view" $ \o -> do
+    versionText <- o .:? "version"
+    timestamps <- o .:? "time" .!= mempty
+    versions <- for [v | v <- maybeToList versionText, not (Text.null v)] $ \version -> do
+      releasedAt <- timestamps .:? Key.fromText version
+      pure Version{version, releasedAt}
+    pure NPMView{versions}
+
 viewVersion :: App es => NPMPackage -> Eff es [Version]
 viewVersion p = do
   prerequisites
-  result <- drvRunOutput $ "npm" :| ["view", p.name, "version"]
-  pure [Version result | not (Text.null result)]
+  result <- drvRunOutput $ "npm" :| ["view", p.name, "version", "time", "--json"]
+  if Text.null result
+    then pure []
+    else (.versions) <$> jsonDecode @NPMView "npm view" result
 
 newtype PackageJsonBin = PackageJsonBin {bin :: Either () (Set Text)} deriving (Eq, Show)
 

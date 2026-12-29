@@ -23,10 +23,17 @@ spec = do
         it "gets version for existing package" $ do
           let package = mkNPMPackage "express"
           version <- remoteVersions package
-          version `shouldSatisfy` (\case [v] -> v >= Version "4.18.2"; _ -> False)
+          version `shouldSatisfy` (\case [v] -> v.version >= "4.18.2" && isJust v.releasedAt; _ -> False)
       it "fails for non-existent package" $ do
         let package = mkNPMPackage "xxxxxxxxxxxx"
         remoteVersions package `shouldThrow` anyException
+  describe "npm view metadata" $ do
+    it "uses the publication time of the selected version" $ do
+      result <- jsonDecode @NPMView "npm view" "{\"version\":\"1.0.0\",\"time\":{\"1.0.0\":\"2025-09-16T07:08:09.123Z\",\"modified\":\"2025-10-01T00:00:00Z\"}}"
+      result.versions `shouldBe` [Version "1.0.0" (Just $ read "2025-09-16 07:08:09.123 UTC")]
+    it "returns the version when its publication time is missing" $ do
+      result <- jsonDecode @NPMView "npm view" "{\"version\":\"1.0.0\",\"time\":{\"modified\":\"2025-10-01T00:00:00Z\"}}"
+      result.versions `shouldBe` [mkVersion "1.0.0"]
   skipGenericLinux "Default installer is unavailable on generic Linux" $ do
     let npmPaths = [".npm" </> "_cacache", ".npm" </> "_logs", ".npm" </> "_update-notifier-last-checked"]
     packageSpec $
