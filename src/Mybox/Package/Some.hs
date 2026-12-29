@@ -67,5 +67,6 @@ instance PackageName SomePackage where
 
 instance Package SomePackage where
   remoteVersions (SomePackage f) = f remoteVersions
+  remoteVersionSource (SomePackage f) = f remoteVersionSource
   localVersion (SomePackage f) = f localVersion
   install (SomePackage f) = f install

@@ -1,5 +1,6 @@
 module Mybox.Package.ForgeSpec where
 
+import Conduit
 import Data.Text qualified as Text
 
 import Mybox.Aeson
@@ -13,6 +14,7 @@ import Mybox.Package.Archive
 import Mybox.Package.Class
 import Mybox.Package.Forge.Internal hiding (id)
 import Mybox.Package.Queue
+import Mybox.Package.Some
 import Mybox.Package.SpecBase
 import Mybox.Package.System
 import Mybox.Prelude
@@ -214,8 +216,8 @@ spec = do
 
   it "filters releases" $ do
     let keytar = (mkForgePackage "atom/node-keytar"){releaseFilter = mempty{excludes = ["7.9.0"]}}
-    candidates <- releaseCandidates keytar
-    fmap (.tag_name) (listToMaybe candidates) `shouldBe` Just "v7.8.0"
+    candidate <- runConduit $ releaseCandidates keytar .| headC
+    fmap (.tag_name) candidate `shouldBe` Just "v7.8.0"
 
   withEff (nullTracker . runInstallQueue) $ do
     let pkg = (mkForgePackage "https://forge.example.com/owner/repo"){releaseFilter = mempty{excludes = ["skip"]}}
@@ -231,6 +233,7 @@ spec = do
             , "published_at" .= publishedAt
             , "assets" .= [object ["name" .= ("tool.tar.gz" :: Text), "browser_download_url" .= assetUrl releaseId]]
             ]
+        respond :: Value -> [Value] -> Args -> Maybe Text
         respond latest history args
           | (releasesUrl <> "/latest") `elem` args = Just $ jsonEncode latest <> "\n200"
           | releasesUrl `elem` args = Just $ jsonEncode history <> "\n200"
@@ -251,8 +254,12 @@ spec = do
       versions <- stubDriver (respond excluded [excluded, other, preferred]) $ remoteVersions pkg
       versions `shouldBe` [version43, version42]
 
-    it "uses the first candidate's artifact for installation" $ do
-      url <- stubDriver (respond preferred [other, preferred]) $ archiveUrl pkg
+    it "checks the preferred version without fetching history through SomePackage" $ do
+      version <- stubDriver (respond preferred $ error "Unexpected release history request") $ requireRemoteVersion $ mkSomePackage pkg
+      version `shouldBe` version42
+
+    it "uses the preferred release's artifact without fetching history" $ do
+      url <- stubDriver (respond preferred $ error "Unexpected release history request") $ archiveUrl pkg
       url `shouldBe` assetUrl 42
 
     it "returns no remote version when there are no releases" $ do
@@ -267,13 +274,15 @@ spec = do
     let latestStable = takeWhile isStable haReleases
     let haSkip = ha{releaseFilter = mempty{excludes = map (.tag_name) latestStable}}
     -- Should find the stable release _before_ last prerelease
-    candidates <- releaseCandidates haSkip
-    listToMaybe candidates `shouldSatisfy` any isStable
+    candidate <- runConduit $ releaseCandidates haSkip .| headC
+    candidate `shouldSatisfy` any isStable
 
   it "fetches releases when full URL specified" $ do
     let giteaRunner = mkForgePackage "https://gitea.com/gitea/act_runner"
-    listToMaybe <$> releaseCandidates giteaRunner >>= (`shouldSatisfy` any (not . (.prerelease)))
+    candidate <- runConduit $ releaseCandidates giteaRunner .| headC
+    candidate `shouldSatisfy` any (not . (.prerelease))
 
   it "errors on invalid repo format" $ do
     let invalid = mkForgePackage "invalid-repo-format"
-    releaseCandidates invalid `shouldThrow` errorCall "Invalid repo format: invalid-repo-format"
+    runConduit (releaseCandidates invalid .| headC)
+      `shouldThrow` errorCall "Invalid repo format: invalid-repo-format"

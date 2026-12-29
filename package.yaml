@@ -22,6 +22,7 @@ dependencies:
   - base
   - base64-bytestring
   - bytestring
+  - conduit
   - containers
   - crypton
   - effectful
