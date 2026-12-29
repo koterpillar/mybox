@@ -49,7 +49,7 @@ testFile = do
   pure $ home </> "test-file-1"
 
 instance Package TestPackage where
-  remoteVersion p = pure p.flavour
+  remoteVersion p = pure $ Version p.flavour <$ guard (p.flavour /= "unavailable")
   localVersion _ = do
     tf <- testFile
     drvIsFile tf >>= \case
@@ -123,6 +123,15 @@ spec = do
       (state, out) <- run_ id initState customizedPackage
       state.state `shouldBe` (mempty & mkTrk preexistingFile & mkTrk hf)
       out `shouldBe` "checking test\n"
+
+    it "reports the package name when checking an installation with no remote version" $ do
+      let pkg = defTestPackage{flavour = "unavailable"}
+      tf <- testFile
+      hf <- testHashFile
+      drvWriteFile tf "previous"
+      drvWriteBinaryFile hf $ encode $ pkgHash pkg
+      run_ id initState pkg `shouldThrow` errorCall "No remote version for test"
+      drvReadFile tf >>= (`shouldBe` "previous")
 
     it "keeps existing files and outputs progress when install errors" $ do
       (state, out) <-

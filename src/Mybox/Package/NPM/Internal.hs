@@ -46,10 +46,11 @@ prerequisites = do
   for_ packages $ \package ->
     queueInstall $ mkSystemPackage package
 
-viewVersion :: App es => NPMPackage -> Eff es Text
+viewVersion :: App es => NPMPackage -> Eff es (Maybe Version)
 viewVersion p = do
   prerequisites
-  drvRunOutput $ "npm" :| ["view", p.name, "version"]
+  result <- drvRunOutput $ "npm" :| ["view", p.name, "version"]
+  pure $ Version result <$ guard (not $ Text.null result)
 
 newtype PackageJsonBin = PackageJsonBin {bin :: Either () (Set Text)} deriving (Eq, Show)
 

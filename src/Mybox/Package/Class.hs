@@ -1,5 +1,7 @@
 module Mybox.Package.Class (
   Package (..),
+  Version (..),
+  requireRemoteVersion,
   PackageName (..),
   getName,
   withoutName,
@@ -18,13 +20,25 @@ import Mybox.Package.Name
 import Mybox.Prelude
 import Mybox.Tracker
 
+newtype Version = Version {version :: Text}
+  deriving (Eq, Generic, Ord, Show)
+
+instance FromJSON Version
+
+instance ToJSON Version where
+  toEncoding = genericToEncoding defaultOptions
+
 class
   (FromJSON a, PackageName a, Show a, ToJSON a) =>
   Package a
   where
-  remoteVersion :: App es => a -> Eff es Text
+  remoteVersion :: App es => a -> Eff es (Maybe Version)
   localVersion :: App es => a -> Eff es (Maybe Text)
   install :: App es => a -> Eff es ()
+
+requireRemoteVersion :: (App es, Package a) => a -> Eff es Version
+requireRemoteVersion pkg =
+  remoteVersion pkg `fromMaybeOrMM` terror ("No remote version for " <> getName pkg)
 
 isInstalled :: (App es, Package a) => a -> Eff es Bool
 isInstalled pkg = do
@@ -36,8 +50,8 @@ isInstalled pkg = do
       case lv of
         Nothing -> pure False
         Just lv' -> do
-          rv <- remoteVersion pkg
-          pure $ lv' == rv
+          rv <- requireRemoteVersion pkg
+          pure $ lv' == rv.version
 
 ensureInstalled :: (App es, Package a) => a -> Eff es ()
 ensureInstalled pkg = trkTry pkg $

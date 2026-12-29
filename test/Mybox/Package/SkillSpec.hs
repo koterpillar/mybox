@@ -64,7 +64,7 @@ spec = do
     withEff (nullTracker . runInstallQueue) $ do
       it "gets version for a well-known source" $ do
         version <- remoteVersion $ mkSkillPackage "https://developers.cloudflare.com"
-        Text.length version `shouldSatisfy` (>= 10)
+        version `shouldSatisfy` any ((>= 10) . Text.length . (.version))
       it "hashes the contents of a local source, ignoring .git" $
         drvTempDir $ \dir -> do
           let pkg = mkSkillPackage dir.text
@@ -80,7 +80,7 @@ spec = do
       skipGenericLinux "Default installer is unavailable on generic Linux" $ do
         it "gets version for a repository" $ do
           version <- remoteVersion $ mkSkillPackage "vercel-labs/skills"
-          Text.length version `shouldBe` 40
+          fmap (Text.length . (.version)) version `shouldBe` Just 40
         it "fails for a non-existent repository" $
           remoteVersion (mkSkillPackage "vercel-labs/xxxxxxxxxxxx") `shouldThrow` anyException
   skipGenericLinux "Default installer is unavailable on generic Linux" $

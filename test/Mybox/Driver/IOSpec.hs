@@ -7,6 +7,7 @@ import Effectful.Concurrent (threadDelay)
 import Mybox.Driver.Class
 import Mybox.Driver.IO
 import Mybox.Driver.Ops
+import Mybox.Driver.Test
 import Mybox.Prelude
 import Mybox.Spec.Utils
 import Mybox.SpecBase
@@ -135,6 +136,29 @@ spec = do
         drvGithubToken >>= (`shouldBe` Nothing)
       it "returns Nothing when 'gh' is missing" $ unsetEnvToken $ do
         drvGithubToken >>= (`shouldBe` Nothing)
+  describe "drvUrlVersion" $ do
+    let url = "https://example.com/file"
+        urlVersion headers = runPureEff $ pureDriver respond $ drvUrlVersion url
+         where
+          respond args =
+            listToMaybe
+              [ value
+              | (header, value) <- headers
+              , args == curl ["--head", "-o", "/dev/null", "--write-out", "%header{" <> header <> "}"] url
+              ]
+    it "uses ETag when present" $
+      urlVersion [("etag", "etag-1")] `shouldBe` Just "etag-1"
+    it "falls back to Last-Modified" $
+      urlVersion [("etag", ""), ("last-modified", "Wed, 21 Oct 2015 07:28:00 GMT")]
+        `shouldBe` Just "Wed, 21 Oct 2015 07:28:00 GMT"
+    it "returns Nothing when neither validator is present" $
+      urlVersion [("etag", ""), ("last-modified", "")] `shouldBe` Nothing
+  describe "drvRepoBranchVersion" $
+    it "returns Nothing when a successful lookup finds no matching ref" $ do
+      let repo = "https://example.com/repo.git"
+          ref = "missing"
+          respond args = "" <$ guard (args == "git" :| ["ls-remote", repo, ref])
+      runPureEff (pureDriver respond $ drvRepoBranchVersion repo (Just ref)) `shouldBe` Nothing
   describe "drvHttpGet" $ do
     let page = "http://deb.debian.org/"
     let page404 = "http://deb.debian.org/nonexistent"

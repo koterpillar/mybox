@@ -144,11 +144,10 @@ wantRelease p r =
     -- the full list, so that the latest release can be checked on its own.
     && all ($ r.tag_name) (toFilters p.releaseFilter)
 
-release :: forall es. (AppDisplay :> es, Driver :> es) => ForgePackage -> Eff es Release
+release :: forall es. (AppDisplay :> es, Driver :> es) => ForgePackage -> Eff es (Maybe Release)
 release p =
   findRelease (latestRelease p)
-    `fromMaybeOrMM` findRelease (releases p)
-    `fromMaybeOrMM` (error $ "No releases found for " <> Text.unpack p.repo)
+    `orMaybeM` findRelease (releases p)
  where
   findRelease :: Foldable f => Eff es (f Release) -> Eff es (Maybe Release)
   findRelease = fmap $ find $ wantRelease p
@@ -174,7 +173,7 @@ ghFilters p = do
 
 artifact :: (AppDisplay :> es, Driver :> es) => ForgePackage -> Eff es ReleaseArtifact
 artifact p = do
-  r <- release p
+  r <- release p `fromMaybeOrMM` terror ("No releases found for " <> p.repo)
   fs <- ghFilters p
   throwLeft $ choose_ (map (. (.name)) fs) r.assets
 
@@ -182,6 +181,6 @@ instance ArchivePackage ForgePackage where
   archiveUrl p = (.browser_download_url) <$> artifact p
 
 instance Package ForgePackage where
-  remoteVersion p = Text.pack . show . (.id) <$> release p
+  remoteVersion p = fmap (Version . Text.pack . show . (.id)) <$> release p
   localVersion = manualVersion
   install = manualVersionInstall $ const . installWithPost archiveInstall

@@ -158,5 +158,5 @@ daemonRemoteVersion _ = pure "daemon"
 
 instance Package DaemonPackage where
   localVersion = daemonLocalVersion
-  remoteVersion = daemonRemoteVersion
+  remoteVersion = fmap (Just . Version) . daemonRemoteVersion
   install = installWithPost daemonInstall
