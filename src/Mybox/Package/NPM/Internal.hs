@@ -53,9 +53,15 @@ instance FromJSON NPMView where
   parseJSON (String version) =
     pure $ NPMView [mkVersion version | not (Text.null version)]
   parseJSON (Object o) = do
-    versionText <- o .:? "version"
+    preferred <- o .:? "version"
+    history <- o .:? "versions" .!= []
     timestamps <- o .:? "time" .!= mempty
-    versions <- for [v | v <- maybeToList versionText, not (Text.null v)] $ \version -> do
+    let candidates = do
+          version <- maybeToList preferred
+          guard $ not $ Text.null version
+          -- npm returns its version list in ascending semver order.
+          nubOrd $ version : reverse history
+    versions <- for candidates $ \version -> do
       releasedAt <- timestamps .:? Key.fromText version
       pure Version{version, releasedAt}
     pure NPMView{versions}
@@ -64,7 +70,7 @@ instance FromJSON NPMView where
 viewVersion :: App es => NPMPackage -> Eff es [Version]
 viewVersion p = do
   prerequisites
-  result <- drvRunOutput $ "npm" :| ["view", p.name, "version", "time", "--json"]
+  result <- drvRunOutput $ "npm" :| ["view", p.name, "version", "versions", "time", "--json"]
   if Text.null result
     then pure []
     else (.versions) <$> jsonDecode @NPMView "npm view" result

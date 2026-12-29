@@ -13,6 +13,8 @@ module Mybox.Package.Class (
   ensureInstalled,
 ) where
 
+import Conduit
+
 import Mybox.Aeson
 import Mybox.Display
 import Mybox.Effects
@@ -28,15 +30,22 @@ class
   where
   -- | Candidate versions, with the default install choice first.
   remoteVersions :: App es => a -> Eff es [Version]
+  remoteVersions pkg = runConduit $ remoteVersionSource pkg .| sinkList
+
+  -- | Candidates in the same order, with lookups deferred where possible.
+  remoteVersionSource :: App es => a -> ConduitT () Version (Eff es) ()
+  remoteVersionSource pkg = lift (remoteVersions pkg) >>= yieldMany
 
   localVersion :: App es => a -> Eff es (Maybe Text)
   install :: App es => a -> Eff es ()
 
+  {-# MINIMAL (remoteVersions | remoteVersionSource), localVersion, install #-}
+
 requireRemoteVersion :: (App es, Package a) => a -> Eff es Version
 requireRemoteVersion pkg =
-  remoteVersions pkg >>= \case
-    version : _ -> pure version
-    [] -> terror $ "No remote version for " <> getName pkg
+  runConduit (remoteVersionSource pkg .| headC) >>= \case
+    Just version -> pure version
+    Nothing -> terror $ "No remote version for " <> getName pkg
 
 isInstalled :: (App es, Package a) => a -> Eff es Bool
 isInstalled pkg = do

@@ -1,6 +1,8 @@
 module Mybox.Package.Forge.Internal where
 
+import Conduit
 import Control.Monad.Writer
+import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Time.Clock
 
@@ -146,13 +148,22 @@ wantRelease p r =
     -- the full list, so that the latest release can be checked on its own.
     && all ($ r.tag_name) (toFilters p.releaseFilter)
 
-release :: forall es. (AppDisplay :> es, Driver :> es) => ForgePackage -> Eff es (Maybe Release)
-release p =
-  findRelease (latestRelease p)
-    `orMaybeM` findRelease (releases p)
+uniqueByC :: (Monad m, Ord key) => (a -> key) -> ConduitT a a m ()
+uniqueByC keyOf = concatMapAccumC keepFirst Set.empty
  where
-  findRelease :: Foldable f => Eff es (f Release) -> Eff es (Maybe Release)
-  findRelease = fmap $ find $ wantRelease p
+  keepFirst value seen =
+    let key = keyOf value
+     in (Set.insert key seen, [value | Set.notMember key seen])
+
+releaseCandidates :: (AppDisplay :> es, Driver :> es) => ForgePackage -> ConduitT () Release (Eff es) ()
+releaseCandidates p =
+  source
+    .| uniqueByC (.id)
+    .| filterC (wantRelease p)
+ where
+  source = do
+    lift (latestRelease p) >>= traverse_ yield
+    lift (releases p) >>= yieldMany
 
 environmentFilters :: Architecture -> OS -> [Text -> Bool]
 environmentFilters arch os = execWriter $ do
@@ -175,7 +186,7 @@ ghFilters p = do
 
 artifact :: (AppDisplay :> es, Driver :> es) => ForgePackage -> Eff es ReleaseArtifact
 artifact p = do
-  r <- release p `fromMaybeOrMM` terror ("No releases found for " <> p.repo)
+  r <- runConduit (releaseCandidates p .| headC) `fromMaybeOrMM` terror ("No releases found for " <> p.repo)
   fs <- ghFilters p
   throwLeft $ choose_ (map (. (.name)) fs) r.assets
 
@@ -183,7 +194,7 @@ instance ArchivePackage ForgePackage where
   archiveUrl p = (.browser_download_url) <$> artifact p
 
 instance Package ForgePackage where
-  remoteVersions p = map toVersion . maybeToList <$> release p
+  remoteVersionSource p = releaseCandidates p .| mapC toVersion
    where
     toVersion r = Version{version = Text.pack $ show r.id, releasedAt = r.published_at}
   localVersion = manualVersion

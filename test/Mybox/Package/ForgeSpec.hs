@@ -1,7 +1,9 @@
 module Mybox.Package.ForgeSpec where
 
+import Conduit
 import Data.Text qualified as Text
 
+import Mybox.Aeson
 import Mybox.DesktopFile
 import Mybox.Display
 import Mybox.Display.SpecUtils
@@ -12,6 +14,7 @@ import Mybox.Package.Archive
 import Mybox.Package.Class
 import Mybox.Package.Forge.Internal hiding (id)
 import Mybox.Package.Queue
+import Mybox.Package.Some
 import Mybox.Package.SpecBase
 import Mybox.Package.System
 import Mybox.Prelude
@@ -213,17 +216,51 @@ spec = do
 
   it "filters releases" $ do
     let keytar = (mkForgePackage "atom/node-keytar"){releaseFilter = mempty{excludes = ["7.9.0"]}}
-    r <- release keytar
-    fmap (.tag_name) r `shouldBe` Just "v7.8.0"
+    candidate <- runConduit $ releaseCandidates keytar .| headC
+    fmap (.tag_name) candidate `shouldBe` Just "v7.8.0"
 
   withEff (nullTracker . runInstallQueue) $ do
-    it "keeps the selected release's publication datetime" $ do
-      let pkg = mkForgePackage "https://forge.example.com/owner/repo"
-          respond args =
-            "{\"id\":42,\"tag_name\":\"v1.0.0\",\"prerelease\":false,\"published_at\":\"2025-09-16T07:08:09Z\",\"assets\":[]}\n200"
-              <$ guard ("https://forge.example.com/api/v1/repos/owner/repo/releases/latest" `elem` args)
-      versions <- stubDriver respond $ remoteVersions pkg
-      versions `shouldBe` [Version "42" (Just $ read "2025-09-16 07:08:09 UTC")]
+    let pkg = (mkForgePackage "https://forge.example.com/owner/repo"){releaseFilter = mempty{excludes = ["skip"]}}
+        releasesUrl = "https://forge.example.com/api/v1/repos/owner/repo/releases"
+        assetUrl :: Int -> Text
+        assetUrl releaseId = "https://forge.example.com/releases/" <> Text.pack (show releaseId) <> "/tool.tar.gz"
+        releaseResponse :: Int -> Text -> Bool -> Maybe Text -> Value
+        releaseResponse releaseId tag isPrerelease publishedAt =
+          object
+            [ "id" .= releaseId
+            , "tag_name" .= tag
+            , "prerelease" .= isPrerelease
+            , "published_at" .= publishedAt
+            , "assets" .= [object ["name" .= ("tool.tar.gz" :: Text), "browser_download_url" .= assetUrl releaseId]]
+            ]
+        respond :: Value -> [Value] -> Args -> Maybe Text
+        respond latest history args
+          | (releasesUrl <> "/latest") `elem` args = Just $ jsonEncode latest <> "\n200"
+          | releasesUrl `elem` args = Just $ jsonEncode history <> "\n200"
+          | otherwise = Nothing
+        preferred = releaseResponse 42 "v1.0.0" False (Just "2025-09-16T07:08:09Z")
+        other = releaseResponse 43 "v1.1.0" False (Just "2025-09-17T07:08:09Z")
+        preview = releaseResponse 44 "v1.2.0-rc.1" True (Just "2025-09-18T07:08:09Z")
+        excluded = releaseResponse 45 "v1.3.0-skip" False (Just "2025-09-19T07:08:09Z")
+        undated = releaseResponse 41 "v0.9.0" False Nothing
+        version42 = Version "42" (Just $ read "2025-09-16 07:08:09 UTC")
+        version43 = Version "43" (Just $ read "2025-09-17 07:08:09 UTC")
+
+    it "keeps the preferred release first and lists other matching releases with their dates" $ do
+      versions <- stubDriver (respond preferred [excluded, preview, other, preferred, other, undated]) $ remoteVersions pkg
+      versions `shouldBe` [version42, version43, mkVersion "41"]
+
+    it "keeps the release-list order when the latest release is filtered out" $ do
+      versions <- stubDriver (respond excluded [excluded, other, preferred]) $ remoteVersions pkg
+      versions `shouldBe` [version43, version42]
+
+    it "checks the preferred version without fetching history through SomePackage" $ do
+      version <- stubDriver (respond preferred $ error "Unexpected release history request") $ requireRemoteVersion $ mkSomePackage pkg
+      version `shouldBe` version42
+
+    it "uses the preferred release's artifact without fetching history" $ do
+      url <- stubDriver (respond preferred $ error "Unexpected release history request") $ archiveUrl pkg
+      url `shouldBe` assetUrl 42
 
     it "returns no remote version when there are no releases" $ do
       let nixos = mkForgePackage "NixOS/nixpkgs"
@@ -237,13 +274,15 @@ spec = do
     let latestStable = takeWhile isStable haReleases
     let haSkip = ha{releaseFilter = mempty{excludes = map (.tag_name) latestStable}}
     -- Should find the stable release _before_ last prerelease
-    r <- release haSkip
-    r `shouldSatisfy` any isStable
+    candidate <- runConduit $ releaseCandidates haSkip .| headC
+    candidate `shouldSatisfy` any isStable
 
   it "fetches releases when full URL specified" $ do
     let giteaRunner = mkForgePackage "https://gitea.com/gitea/act_runner"
-    release giteaRunner >>= (`shouldSatisfy` any (not . (.prerelease)))
+    candidate <- runConduit $ releaseCandidates giteaRunner .| headC
+    candidate `shouldSatisfy` any (not . (.prerelease))
 
   it "errors on invalid repo format" $ do
     let invalid = mkForgePackage "invalid-repo-format"
-    release invalid `shouldThrow` errorCall "Invalid repo format: invalid-repo-format"
+    runConduit (releaseCandidates invalid .| headC)
+      `shouldThrow` errorCall "Invalid repo format: invalid-repo-format"
