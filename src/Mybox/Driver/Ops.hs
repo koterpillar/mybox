@@ -14,7 +14,8 @@ import Mybox.Driver.Class
 import Mybox.Platform
 import Mybox.Prelude
 import Mybox.Utils
-import Paths_mybox (version)
+import Mybox.Version
+import Paths_mybox qualified as Paths
 
 data TestOp = IsExecutable | IsDirectory | IsSymlink | IsFile
 
@@ -244,13 +245,13 @@ drvRedirectLocation = drvUrlProperty "%{url_effective}"
 drvUrlProperty :: Driver :> es => Text -> Text -> Eff es Text
 drvUrlProperty property = drvRunOutput . curl ["--head", "-o", "/dev/null", "--write-out", property]
 
-drvUrlVersion :: Driver :> es => Text -> Eff es (Maybe Text)
+drvUrlVersion :: Driver :> es => Text -> Eff es (Maybe Version)
 drvUrlVersion url =
   header "etag" `orMaybeM` header "last-modified"
  where
   header name = do
     value <- drvUrlProperty ("%header{" <> name <> "}") url
-    pure $ value <$ guard (not $ Text.null value)
+    pure $ Version value <$ guard (not $ Text.null value)
 
 drvRepoBranchVersion ::
   Driver :> es =>
@@ -364,7 +365,7 @@ curlNoFail args url =
     <> [url]
 
 curlUserAgent :: Text
-curlUserAgent = "mybox/" <> Text.pack (showVersion version)
+curlUserAgent = "mybox/" <> Text.pack (showVersion Paths.version)
 
 env :: [(Text, Text)] -> Args -> Args
 env vars args = "env" :| map mkVar vars ++ toList args

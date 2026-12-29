@@ -66,7 +66,7 @@ systemRemoteVersion p = case p.url of
   Nothing -> do
     installer <- systemInstaller p
     Just . Version . autoUpdateVersion p <$> iLatestVersion installer p.name
-  Just url -> fmap Version <$> drvUrlVersion url
+  Just url -> drvUrlVersion url
 
 systemLocalVersion :: App es => SystemPackage -> Eff es (Maybe Text)
 systemLocalVersion p = case p.url of

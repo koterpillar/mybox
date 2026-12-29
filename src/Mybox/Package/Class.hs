@@ -19,14 +19,7 @@ import Mybox.Package.Hash
 import Mybox.Package.Name
 import Mybox.Prelude
 import Mybox.Tracker
-
-newtype Version = Version {version :: Text}
-  deriving (Eq, Generic, Ord, Show)
-
-instance FromJSON Version
-
-instance ToJSON Version where
-  toEncoding = genericToEncoding defaultOptions
+import Mybox.Version
 
 class
   (FromJSON a, PackageName a, Show a, ToJSON a) =>

@@ -103,6 +103,7 @@ library
       Mybox.Tracker
       Mybox.Tracker.Internal
       Mybox.Utils
+      Mybox.Version
   other-modules:
       Paths_mybox
   autogen-modules:

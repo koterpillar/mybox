@@ -86,7 +86,7 @@ skillRemoteVersion p
   | Just repo <- skillGitRepo p.source = do
       prerequisites p
       fmap Version <$> drvRepoBranchVersion repo Nothing
-  | otherwise = fmap Version <$> drvUrlVersion (indexUrl p)
+  | otherwise = drvUrlVersion $ indexUrl p
 
 skillAddArgs :: Driver :> es => SkillPackage -> Eff es Args
 skillAddArgs p = do

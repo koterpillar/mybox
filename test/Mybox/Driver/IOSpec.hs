@@ -11,6 +11,7 @@ import Mybox.Driver.Test
 import Mybox.Prelude
 import Mybox.Spec.Utils
 import Mybox.SpecBase
+import Mybox.Version
 
 shouldFail :: IOE :> es => Eff es ExitCode -> Eff es ()
 shouldFail action = action >>= (`shouldSatisfy` (\case ExitSuccess -> False; ExitFailure _ -> True))
@@ -147,10 +148,10 @@ spec = do
               , args == curl ["--head", "-o", "/dev/null", "--write-out", "%header{" <> header <> "}"] url
               ]
     it "uses ETag when present" $
-      urlVersion [("etag", "etag-1")] `shouldBe` Just "etag-1"
+      urlVersion [("etag", "etag-1")] `shouldBe` Just (Version "etag-1")
     it "falls back to Last-Modified" $
       urlVersion [("etag", ""), ("last-modified", "Wed, 21 Oct 2015 07:28:00 GMT")]
-        `shouldBe` Just "Wed, 21 Oct 2015 07:28:00 GMT"
+        `shouldBe` Just (Version "Wed, 21 Oct 2015 07:28:00 GMT")
     it "returns Nothing when neither validator is present" $
       urlVersion [("etag", ""), ("last-modified", "")] `shouldBe` Nothing
   describe "drvRepoBranchVersion" $
