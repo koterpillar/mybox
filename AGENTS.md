@@ -61,6 +61,15 @@ the latest release, so pass `--no-self-update`.
 
 # Contributing
 
+## Versioning
+
+- Do not add backwards compatibility for format changes. When the package JSON
+  format changes, do not reparse the old format into the new one.
+- Format changes may ship in a minor release if Mybox can still install the
+  same packages.
+- Code comments must explain the current state only. Git history records past
+  behavior, and the pull request description can explain the change if needed.
+
 ## Commits
 
 Commit messages must follow Semantic Release default conventions:
