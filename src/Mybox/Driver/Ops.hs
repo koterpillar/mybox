@@ -8,6 +8,7 @@ import Data.List (intercalate)
 import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Text.Encoding qualified as Text
+import Data.Time.Format
 import Data.Version (showVersion)
 
 import Mybox.Driver.Class
@@ -246,12 +247,17 @@ drvUrlProperty :: Driver :> es => Text -> Text -> Eff es Text
 drvUrlProperty property = drvRunOutput . curl ["--head", "-o", "/dev/null", "--write-out", property]
 
 drvUrlVersion :: Driver :> es => Text -> Eff es (Maybe Version)
-drvUrlVersion url =
-  header "etag" `orMaybeM` header "last-modified"
- where
-  header name = do
-    value <- drvUrlProperty ("%header{" <> name <> "}") url
-    pure $ mkVersion value <$ guard (not $ Text.null value)
+drvUrlVersion url = do
+  -- Keep the separator even when either header is absent.
+  headers <-
+    Text.decodeUtf8
+      <$> drvRunOutputBinary (curl ["--head", "-o", "/dev/null", "--write-out", "%header{etag}\n%header{last-modified}"] url)
+  let (etagHeader, modifiedHeader) = Text.breakOn "\n" headers
+      etag = Text.strip etagHeader
+      lastModified = Text.strip $ Text.drop 1 modifiedHeader
+      version = if Text.null etag then lastModified else etag
+      releasedAt = parseTimeM True defaultTimeLocale rfc822DateFormat $ Text.unpack lastModified
+  pure $ Version{version, releasedAt} <$ guard (not $ Text.null version)
 
 drvRepoBranchVersion ::
   Driver :> es =>

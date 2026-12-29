@@ -34,6 +34,9 @@ spec = do
     it "returns the version when its publication time is missing" $ do
       result <- jsonDecode @NPMView "npm view" "{\"version\":\"1.0.0\",\"time\":{\"modified\":\"2025-10-01T00:00:00Z\"}}"
       result.versions `shouldBe` [mkVersion "1.0.0"]
+    it "accepts npm's single-field output when the time field is absent" $ do
+      result <- jsonDecode @NPMView "npm view" "\"1.0.0\""
+      result.versions `shouldBe` [mkVersion "1.0.0"]
   skipGenericLinux "Default installer is unavailable on generic Linux" $ do
     let npmPaths = [".npm" </> "_cacache", ".npm" </> "_logs", ".npm" </> "_update-notifier-last-checked"]
     packageSpec $

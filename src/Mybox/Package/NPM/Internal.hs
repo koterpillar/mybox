@@ -50,13 +50,16 @@ prerequisites = do
 newtype NPMView = NPMView {versions :: [Version]}
 
 instance FromJSON NPMView where
-  parseJSON = withObject "npm view" $ \o -> do
+  parseJSON (String version) =
+    pure $ NPMView [mkVersion version | not (Text.null version)]
+  parseJSON (Object o) = do
     versionText <- o .:? "version"
     timestamps <- o .:? "time" .!= mempty
     versions <- for [v | v <- maybeToList versionText, not (Text.null v)] $ \version -> do
       releasedAt <- timestamps .:? Key.fromText version
       pure Version{version, releasedAt}
     pure NPMView{versions}
+  parseJSON _ = fail "Expected an object or a version string from npm view"
 
 viewVersion :: App es => NPMPackage -> Eff es [Version]
 viewVersion p = do
