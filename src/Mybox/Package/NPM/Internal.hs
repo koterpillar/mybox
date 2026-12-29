@@ -46,11 +46,11 @@ prerequisites = do
   for_ packages $ \package ->
     queueInstall $ mkSystemPackage package
 
-viewVersion :: App es => NPMPackage -> Eff es (Maybe Version)
+viewVersion :: App es => NPMPackage -> Eff es [Version]
 viewVersion p = do
   prerequisites
   result <- drvRunOutput $ "npm" :| ["view", p.name, "version"]
-  pure $ Version result <$ guard (not $ Text.null result)
+  pure [Version result | not (Text.null result)]
 
 newtype PackageJsonBin = PackageJsonBin {bin :: Either () (Set Text)} deriving (Eq, Show)
 
@@ -109,5 +109,5 @@ npmInstall p = do
 
 instance Package NPMPackage where
   localVersion = manualVersion
-  remoteVersion = viewVersion
+  remoteVersions = viewVersion
   install = installWithPost $ manualVersionInstall $ const . npmInstall

@@ -82,6 +82,6 @@ yumRepoInstall p = do
     MacOS -> terror "YumRepo is only supported on Linux"
 
 instance Package YumRepo where
-  remoteVersion = pure . Just . Version . yumRepoRemoteVersion
+  remoteVersions p = pure [Version (yumRepoRemoteVersion p)]
   localVersion = manualVersion
   install = installWithPost $ manualVersionInstall $ const . yumRepoInstall

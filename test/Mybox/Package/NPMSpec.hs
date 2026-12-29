@@ -22,11 +22,11 @@ spec = do
       skipGenericLinux "Default installer is unavailable on generic Linux" $
         it "gets version for existing package" $ do
           let package = mkNPMPackage "express"
-          version <- remoteVersion package
-          version `shouldSatisfy` (>= Just (Version "4.18.2"))
+          version <- remoteVersions package
+          version `shouldSatisfy` (\case [v] -> v >= Version "4.18.2"; _ -> False)
       it "fails for non-existent package" $ do
         let package = mkNPMPackage "xxxxxxxxxxxx"
-        remoteVersion package `shouldThrow` anyException
+        remoteVersions package `shouldThrow` anyException
   skipGenericLinux "Default installer is unavailable on generic Linux" $ do
     let npmPaths = [".npm" </> "_cacache", ".npm" </> "_logs", ".npm" </> "_update-notifier-last-checked"]
     packageSpec $

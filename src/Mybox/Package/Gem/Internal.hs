@@ -63,13 +63,13 @@ ensureGem = do
         (\prefix -> prefix </> "opt" </> "ruby" </> "bin" </> "gem") <$> homebrewDirectory
       Linux (Generic _) -> terror "The gem package type requires RubyGems with gem exec support on PATH"
 
-viewVersion :: App es => GemPackage -> Eff es (Maybe Version)
+viewVersion :: App es => GemPackage -> Eff es [Version]
 viewVersion p = do
   gem <- ensureGem
   result <- drvRunOutput $ gem.text :| ["specification", "--remote", "--yaml", p.name, "version"]
   if Text.null result
-    then pure Nothing
-    else Just . Version . (.version) <$> yamlDecode @GemVersion result
+    then pure []
+    else pure . Version . (.version) <$> yamlDecode @GemVersion result
 
 gemEnv :: Path Abs -> Args -> Args
 gemEnv home = env [("GEM_HOME", home.text), ("GEM_PATH", home.text)]
@@ -121,5 +121,5 @@ gemInstall p version = do
 
 instance Package GemPackage where
   localVersion = manualVersion
-  remoteVersion = viewVersion
+  remoteVersions = viewVersion
   install = installWithPost $ manualVersionInstall gemInstall

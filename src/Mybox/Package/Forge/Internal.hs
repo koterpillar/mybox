@@ -181,6 +181,6 @@ instance ArchivePackage ForgePackage where
   archiveUrl p = (.browser_download_url) <$> artifact p
 
 instance Package ForgePackage where
-  remoteVersion p = fmap (Version . Text.pack . show . (.id)) <$> release p
+  remoteVersions p = map (Version . Text.pack . show . (.id)) . maybeToList <$> release p
   localVersion = manualVersion
   install = manualVersionInstall $ const . installWithPost archiveInstall

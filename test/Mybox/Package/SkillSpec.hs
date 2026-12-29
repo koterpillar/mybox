@@ -63,26 +63,26 @@ spec = do
   describe "remote version" $ do
     withEff (nullTracker . runInstallQueue) $ do
       it "gets version for a well-known source" $ do
-        version <- remoteVersion $ mkSkillPackage "https://developers.cloudflare.com"
+        version <- remoteVersions $ mkSkillPackage "https://developers.cloudflare.com"
         version `shouldSatisfy` any ((>= 10) . Text.length . (.version))
       it "hashes the contents of a local source, ignoring .git" $
         drvTempDir $ \dir -> do
           let pkg = mkSkillPackage dir.text
           drvWriteFile (dir </> "test" </> "SKILL.md") "one"
-          v1 <- remoteVersion pkg
+          v1 <- remoteVersions pkg
           drvWriteFile (dir </> ".git" </> "HEAD") "ref"
-          remoteVersion pkg >>= (`shouldBe` v1)
+          remoteVersions pkg >>= (`shouldBe` v1)
           drvWriteFile (dir </> "test" </> "SKILL.md") "two"
-          v2 <- remoteVersion pkg
+          v2 <- remoteVersions pkg
           v2 `shouldSatisfy` (/= v1)
       it "fails for a well-known source without an index" $
-        remoteVersion (mkSkillPackage "https://example.com") `shouldThrow` anyException
+        remoteVersions (mkSkillPackage "https://example.com") `shouldThrow` anyException
       skipGenericLinux "Default installer is unavailable on generic Linux" $ do
         it "gets version for a repository" $ do
-          version <- remoteVersion $ mkSkillPackage "vercel-labs/skills"
-          fmap (Text.length . (.version)) version `shouldBe` Just 40
+          version <- remoteVersions $ mkSkillPackage "vercel-labs/skills"
+          map (Text.length . (.version)) version `shouldBe` [40]
         it "fails for a non-existent repository" $
-          remoteVersion (mkSkillPackage "vercel-labs/xxxxxxxxxxxx") `shouldThrow` anyException
+          remoteVersions (mkSkillPackage "vercel-labs/xxxxxxxxxxxx") `shouldThrow` anyException
   skipGenericLinux "Default installer is unavailable on generic Linux" $
     skipIfOS "Debian Node is too old" (\case Linux (Debian "debian") -> True; _ -> False) $ do
       packageSpec $

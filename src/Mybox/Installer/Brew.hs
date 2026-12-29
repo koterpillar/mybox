@@ -31,7 +31,7 @@ homebrewDirectory = flip fmap drvOS $ \case
   Linux _ -> mkPath "/home/linuxbrew/.linuxbrew"
 
 instance IsSystemPackage s => Package (BrewBootstrap s) where
-  remoteVersion BrewBootstrap = pure $ Just $ Version "homebrew"
+  remoteVersions BrewBootstrap = pure [Version "homebrew"]
   localVersion BrewBootstrap = do
     dir <- homebrewDirectory
     exists <- drvIsDir dir

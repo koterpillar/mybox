@@ -26,10 +26,10 @@ installLogFile :: Path Rel
 installLogFile = "dummy-package-install-log.txt"
 
 instance Package DummyPackage where
-  remoteVersion _ = do
+  remoteVersions _ = do
     home <- drvHome
     let file = home <//> dummyVersionFile
-    ifM (drvIsFile file) (Just . Version <$> drvReadFile file) (pure Nothing)
+    ifM (drvIsFile file) (pure . Version <$> drvReadFile file) (pure [])
   localVersion = manualVersion
   install = manualVersionInstall $ \_ _ -> do
     home <- drvHome

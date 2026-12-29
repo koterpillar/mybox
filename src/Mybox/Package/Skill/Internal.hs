@@ -80,13 +80,13 @@ indexUrl :: SkillPackage -> Text
 indexUrl p =
   Text.dropWhileEnd (== '/') p.source <> "/.well-known/skills/index.json"
 
-skillRemoteVersion :: App es => SkillPackage -> Eff es (Maybe Version)
-skillRemoteVersion p
-  | isLocalSource p.source = Just . Version <$> skillLocalVersion p
+skillRemoteVersions :: App es => SkillPackage -> Eff es [Version]
+skillRemoteVersions p
+  | isLocalSource p.source = pure . Version <$> skillLocalVersion p
   | Just repo <- skillGitRepo p.source = do
       prerequisites p
-      drvRepoBranchVersion repo Nothing
-  | otherwise = drvUrlVersion $ indexUrl p
+      maybeToList <$> drvRepoBranchVersion repo Nothing
+  | otherwise = maybeToList <$> drvUrlVersion (indexUrl p)
 
 skillAddArgs :: Driver :> es => SkillPackage -> Eff es Args
 skillAddArgs p = do
@@ -113,5 +113,5 @@ skillInstall p = do
 
 instance Package SkillPackage where
   localVersion = manualVersion
-  remoteVersion = skillRemoteVersion
+  remoteVersions = skillRemoteVersions
   install = manualVersionInstall $ const . skillInstall

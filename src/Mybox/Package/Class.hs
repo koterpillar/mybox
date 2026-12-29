@@ -25,13 +25,17 @@ class
   (FromJSON a, PackageName a, Show a, ToJSON a) =>
   Package a
   where
-  remoteVersion :: App es => a -> Eff es (Maybe Version)
+  -- | Candidate versions, with the default install choice first.
+  remoteVersions :: App es => a -> Eff es [Version]
+
   localVersion :: App es => a -> Eff es (Maybe Text)
   install :: App es => a -> Eff es ()
 
 requireRemoteVersion :: (App es, Package a) => a -> Eff es Version
 requireRemoteVersion pkg =
-  remoteVersion pkg `fromMaybeOrMM` terror ("No remote version for " <> getName pkg)
+  remoteVersions pkg >>= \case
+    version : _ -> pure version
+    [] -> terror $ "No remote version for " <> getName pkg
 
 isInstalled :: (App es, Package a) => a -> Eff es Bool
 isInstalled pkg = do
