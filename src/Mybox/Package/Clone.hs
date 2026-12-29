@@ -88,10 +88,10 @@ cpLocalVersion p = do
       Just <$> cpRevParse "HEAD" False p
     else pure Nothing
 
-cpRemoteVersion :: App es => ClonePackage -> Eff es (Maybe Version)
-cpRemoteVersion p = do
+cpRemoteVersions :: App es => ClonePackage -> Eff es [Version]
+cpRemoteVersions p = do
   prerequisites
-  drvRepoBranchVersion (cpRemote p) p.branch
+  maybeToList <$> drvRepoBranchVersion (cpRemote p) p.branch
 
 cpDefaultRemote :: Text
 cpDefaultRemote = "origin"
@@ -123,5 +123,5 @@ cpInstall p = do
 
 instance Package ClonePackage where
   localVersion = cpLocalVersion
-  remoteVersion = cpRemoteVersion
+  remoteVersions = cpRemoteVersions
   install = installWithPost cpInstall

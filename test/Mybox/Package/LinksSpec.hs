@@ -76,18 +76,18 @@ spec = do
           let file = srcDir </> "file.txt"
           drvWriteFile file "before"
           let pkg = (mkLinksPackage (pWiden srcDir) (mkPath "dest")){method = LinksMethodCopy}
-          before' <- remoteVersion pkg
+          before' <- remoteVersions pkg
           drvWriteFile file "after"
-          after' <- remoteVersion pkg
+          after' <- remoteVersions pkg
           after' `shouldSatisfy` (/= before')
       it "is stable when a linked file's contents change" $
         drvTempDir $ \srcDir -> do
           let file = srcDir </> "file.txt"
           drvWriteFile file "before"
           let pkg = mkLinksPackage (pWiden srcDir) (mkPath "dest")
-          before' <- remoteVersion pkg
+          before' <- remoteVersions pkg
           drvWriteFile file "after"
-          after' <- remoteVersion pkg
+          after' <- remoteVersions pkg
           after' `shouldBe` before'
   packageSpecGen "links" $ baseLinks defTest
   packageSpecGen "shallow links" $ baseLinks $ defTest{modifyPkg = \p -> p{method = LinksMethodShallowLinks}}

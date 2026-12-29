@@ -49,7 +49,9 @@ testFile = do
   pure $ home </> "test-file-1"
 
 instance Package TestPackage where
-  remoteVersion p = pure $ Version p.flavour <$ guard (p.flavour /= "unavailable")
+  remoteVersions p
+    | p.flavour == "unavailable" = pure []
+    | otherwise = pure [Version p.flavour, Version "previous"]
   localVersion _ = do
     tf <- testFile
     drvIsFile tf >>= \case
@@ -115,7 +117,7 @@ spec = do
       out `shouldBe` "checking test\ninstalling test\ninstalled test\n"
       drvReadFile tf >>= (`shouldBe` "chocolate")
 
-    it "considers customized package installed with correct hash" $ do
+    it "considers the first remote version installed with the correct hash" $ do
       tf <- testFile
       drvWriteFile tf "chocolate"
       hf <- testHashFile
@@ -123,6 +125,14 @@ spec = do
       (state, out) <- run_ id initState customizedPackage
       state.state `shouldBe` (mempty & mkTrk preexistingFile & mkTrk hf)
       out `shouldBe` "checking test\n"
+
+    it "reinstalls when the local version is an older candidate" $ do
+      tf <- testFile
+      hf <- testHashFile
+      drvWriteFile tf "previous"
+      drvWriteBinaryFile hf $ encode $ pkgHash customizedPackage
+      _ <- run_ id initState customizedPackage
+      drvReadFile tf >>= (`shouldBe` "chocolate")
 
     it "reports the package name when checking an installation with no remote version" $ do
       let pkg = defTestPackage{flavour = "unavailable"}

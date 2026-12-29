@@ -135,20 +135,30 @@ localVersionPython p = do
     then manualVersion p -- uv doesn't store Git commit, just the version field from the package
     else fmap (.version) <$> getInstalled p
 
-remoteVersionPython :: App es => PythonPackage -> Eff es (Maybe Version)
-remoteVersionPython p = do
+parseIndexVersions :: Text -> [Version]
+parseIndexVersions output
+  | versionLine : details <- Text.lines output
+  , (prefix, suffix) <- Text.breakOnEnd " (" versionLine
+  , Just latest <- Text.stripSuffix ")" suffix
+  , not (Text.null prefix || Text.null latest) =
+      let available = do
+            line <- details
+            versions <- maybeToList $ Text.stripPrefix "Available versions:" line
+            version <- Text.strip <$> Text.splitOn "," versions
+            guard $ not $ Text.null version
+            pure version
+       in map Version $ nubOrd $ latest : available
+  | otherwise = []
+
+remoteVersionsPython :: App es => PythonPackage -> Eff es [Version]
+remoteVersionsPython p = do
   prerequisites p
   case repo p of
-    Just (r, b) -> drvRepoBranchVersion r b
+    Just (r, b) -> maybeToList <$> drvRepoBranchVersion r b
     Nothing -> do
       result <-
         uv drvRunOutput ["run", "--no-project", "--with", "pip", "python", "-m", "pip", "index", "versions", p.name]
-      pure $ do
-        versionLine <- listToMaybe $ Text.lines result
-        let (prefix, suffix) = Text.breakOnEnd " (" versionLine
-        version <- Text.stripSuffix ")" suffix
-        guard $ not (Text.null prefix || Text.null version)
-        pure $ Version version
+      pure $ parseIndexVersions result
 
 pythonInstall :: App es => PythonPackage -> Eff es ()
 pythonInstall p = do
@@ -166,5 +176,5 @@ pythonInstall p = do
 
 instance Package PythonPackage where
   localVersion = localVersionPython
-  remoteVersion = remoteVersionPython
+  remoteVersions = remoteVersionsPython
   install = installWithPost $ manualVersionInstall $ const . pythonInstall

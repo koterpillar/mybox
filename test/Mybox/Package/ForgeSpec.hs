@@ -219,7 +219,7 @@ spec = do
   withEff (nullTracker . runInstallQueue) $
     it "returns no remote version when there are no releases" $ do
       let nixos = mkForgePackage "NixOS/nixpkgs"
-      remoteVersion nixos >>= (`shouldBe` Nothing)
+      remoteVersions nixos >>= (`shouldBe` [])
 
   it "skips prereleases" $ do
     let ha = mkForgePackage "home-assistant/core"

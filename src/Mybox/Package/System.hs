@@ -61,12 +61,12 @@ autoUpdateVersion p = if p.autoUpdates then const "latest" else id
 systemInstaller :: Driver :> es => SystemPackage -> Eff es Installer
 systemInstaller p = mkInstaller @SystemPackage p.installer
 
-systemRemoteVersion :: App es => SystemPackage -> Eff es (Maybe Version)
-systemRemoteVersion p = case p.url of
+systemRemoteVersions :: App es => SystemPackage -> Eff es [Version]
+systemRemoteVersions p = case p.url of
   Nothing -> do
     installer <- systemInstaller p
-    Just . Version . autoUpdateVersion p <$> iLatestVersion installer p.name
-  Just url -> drvUrlVersion url
+    pure . Version . autoUpdateVersion p <$> iLatestVersion installer p.name
+  Just url -> maybeToList <$> drvUrlVersion url
 
 systemLocalVersion :: App es => SystemPackage -> Eff es (Maybe Text)
 systemLocalVersion p = case p.url of
@@ -86,5 +86,5 @@ systemInstall p = do
 
 instance Package SystemPackage where
   localVersion = systemLocalVersion
-  remoteVersion = systemRemoteVersion
+  remoteVersions = systemRemoteVersions
   install = installWithPost systemInstall

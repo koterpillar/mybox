@@ -146,5 +146,5 @@ lpInstall p = do
 
 instance Package LinksPackage where
   localVersion = manualVersion
-  remoteVersion = fmap (Just . Version) . lpRemoteVersion
+  remoteVersions = fmap (pure . Version) . lpRemoteVersion
   install = installWithPost $ manualVersionInstall $ const . lpInstall
