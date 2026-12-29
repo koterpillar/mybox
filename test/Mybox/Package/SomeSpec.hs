@@ -9,6 +9,7 @@ import Mybox.Package.Class
 import Mybox.Package.Clone
 import Mybox.Package.Daemon
 import Mybox.Package.Forge
+import Mybox.Package.Gem
 import Mybox.Package.Links
 import Mybox.Package.NPM
 import Mybox.Package.Python
@@ -40,6 +41,7 @@ spec = do
     roundtrip $ mkClonePackage "ghc/ghc" $ mkPath "ghc"
     roundtrip $ mkDaemonPackage $ "test-daemon" :| []
     roundtrip $ mkLinksPackage (mkPath "src") (mkPath "dest")
+    roundtrip $ mkGemPackage "rake"
     roundtrip $ mkNPMPackage "express"
     roundtrip $ mkPythonPackage "example"
     roundtrip $ mkForgePackage "test/repo"

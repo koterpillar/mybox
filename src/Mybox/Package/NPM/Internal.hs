@@ -16,25 +16,25 @@ import Mybox.Prelude
 import Mybox.Tracker
 
 data NPMPackage = NPMPackage
-  { package :: Text
+  { name :: Text
   , post :: [Text]
   }
   deriving (Eq, Generic, Show)
 
 mkNPMPackage :: Text -> NPMPackage
-mkNPMPackage package = NPMPackage{package, post = []}
+mkNPMPackage name = NPMPackage{name, post = []}
 
 instance PackageName NPMPackage where
-  splitName = genericSplitName' @'[] @'["package"]
+  splitName = genericSplitName
 
 instance FromJSON NPMPackage where
   parseJSON = withObjectTotal "NPMPackage" $ do
-    package <- takeField "npm"
+    name <- takeField "npm"
     post <- takePost
     pure NPMPackage{..}
 
 instance ToJSON NPMPackage where
-  toJSON p = object $ ["npm" .= p.package] <> postToJSON p
+  toJSON p = object $ ["npm" .= p.name] <> postToJSON p
 
 prerequisites :: App es => Eff es ()
 prerequisites = do
@@ -49,7 +49,7 @@ prerequisites = do
 viewVersion :: App es => NPMPackage -> Eff es Text
 viewVersion p = do
   prerequisites
-  drvRunOutput $ "npm" :| ["view", p.package, "version"]
+  drvRunOutput $ "npm" :| ["view", p.name, "version"]
 
 newtype PackageJsonBin = PackageJsonBin {bin :: Either () (Set Text)} deriving (Eq, Show)
 
@@ -64,13 +64,13 @@ instance FromJSON PackageJsonBin where
 
 binariesFromPackageJson :: NPMPackage -> PackageJsonBin -> Set Text
 binariesFromPackageJson p packageJson =
-  either (const $ Set.singleton $ Text.takeWhileEnd (/= '/') p.package) id packageJson.bin
+  either (const $ Set.singleton $ Text.takeWhileEnd (/= '/') p.name) id packageJson.bin
 
 npmInstall :: App es => NPMPackage -> Eff es ()
 npmInstall p = do
   prerequisites
 
-  let npmExec args = ("npm" :| ["exec", "--yes", "--package", p.package, "--"]) <> args
+  let npmExec args = ("npm" :| ["exec", "--yes", "--package", p.name, "--"]) <> args
 
   -- Implicitly install the package
   drvRun $ npmExec ("true" :| [])
@@ -90,17 +90,17 @@ npmInstall p = do
       let binDir = local </> "bin"
       drvMkdir binDir
 
-      packageJsonText <- drvReadFile (npxPath </> "node_modules" <//> mkPath @Rel p.package </> "package.json")
+      packageJsonText <- drvReadFile (npxPath </> "node_modules" <//> mkPath @Rel p.name </> "package.json")
       packageJson <- jsonDecode @PackageJsonBin "package.json" packageJsonText
       let binaries = binariesFromPackageJson p packageJson
 
-      forM_ binaries $ \name -> do
-        let target = binDir </> name
+      forM_ binaries $ \executable -> do
+        let target = binDir </> executable
         let script =
               Text.unlines
                 [ "#!/bin/sh"
                 , "PATH=" <> shellQuote npxBin.text <> ":$PATH"
-                , "exec \"" <> name <> "\" \"$@\""
+                , "exec \"" <> executable <> "\" \"$@\""
                 ]
         drvWriteFile target script
         drvMakeExecutable target
@@ -109,4 +109,4 @@ npmInstall p = do
 instance Package NPMPackage where
   localVersion = manualVersion
   remoteVersion = viewVersion
-  install = installWithPost $ manualVersionInstall npmInstall
+  install = installWithPost $ manualVersionInstall $ const . npmInstall

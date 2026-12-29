@@ -7,6 +7,7 @@ import Mybox.Package.Class
 import Mybox.Package.Clone
 import Mybox.Package.Daemon
 import Mybox.Package.Forge
+import Mybox.Package.Gem
 import Mybox.Package.Links
 import Mybox.Package.NPM
 import Mybox.Package.Python
@@ -36,6 +37,7 @@ instance FromJSON SomePackage where
       , mkSomePackageF (parseJSON @BrewRepo v)
       , mkSomePackageF (parseJSON @ClonePackage v)
       , mkSomePackageF (parseJSON @DaemonPackage v)
+      , mkSomePackageF (parseJSON @GemPackage v)
       , mkSomePackageF (parseJSON @LinksPackage v)
       , mkSomePackageF (parseJSON @NPMPackage v)
       , mkSomePackageF (parseJSON @PythonPackage v)

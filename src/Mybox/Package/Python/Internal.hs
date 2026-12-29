@@ -18,29 +18,29 @@ import Mybox.Prelude
 import Mybox.Tracker
 
 data PythonPackage = PythonPackage
-  { package :: Text
+  { name :: Text
   , post :: [Text]
   }
   deriving (Eq, Generic, Show)
 
 mkPythonPackage :: Text -> PythonPackage
-mkPythonPackage package = PythonPackage{package, post = []}
+mkPythonPackage name = PythonPackage{name, post = []}
 
 instance PackageName PythonPackage where
-  splitName = genericSplitName' @'[] @'["package"]
+  splitName = genericSplitName
 
 instance FromJSON PythonPackage where
   parseJSON = withObjectTotal "PythonPackage" $ do
-    package <- takeField "python"
+    name <- takeField "python"
     post <- takePost
     pure PythonPackage{..}
 
 instance ToJSON PythonPackage where
-  toJSON p = object $ ["python" .= p.package] <> postToJSON p
+  toJSON p = object $ ["python" .= p.name] <> postToJSON p
 
 repo :: PythonPackage -> Maybe (Text, Maybe Text)
 repo p = do
-  url <- Text.stripPrefix "git+" p.package
+  url <- Text.stripPrefix "git+" p.name
   case Text.splitOn "@" url of
     [_] -> Just (url, Nothing)
     [p1, p2, p3] -> Just (p1 <> "@" <> p2, Just p3)
@@ -124,7 +124,7 @@ getInstalled p = do
  where
   -- Git packages are identified by the URL in the receipt (uv appends @?rev=@ for a ref), as the tool is named after the package
   matches tools t = case repo p of
-    Nothing -> pure $ t.name == p.package
+    Nothing -> pure $ t.name == p.name
     Just (url, _) -> do
       receipt <- readReceipt tools t
       pure $ any ((== Just url) . fmap (Text.takeWhile (/= '?')) . (.git)) receipt.requirements
@@ -142,7 +142,7 @@ remoteVersionPython p = do
     Just (r, b) -> drvRepoBranchVersion r b
     Nothing -> do
       result <-
-        uv drvRunOutput ["run", "--no-project", "--with", "pip", "python", "-m", "pip", "index", "versions", p.package]
+        uv drvRunOutput ["run", "--no-project", "--with", "pip", "python", "-m", "pip", "index", "versions", p.name]
       maybe (terror "Cannot parse pip output") pure $ do
         versionLine <- listToMaybe $ Text.lines result
         pure $ Text.takeWhileEnd (/= '(') $ Text.takeWhile (/= ')') versionLine
@@ -150,7 +150,7 @@ remoteVersionPython p = do
 pythonInstall :: App es => PythonPackage -> Eff es ()
 pythonInstall p = do
   prerequisites p
-  uv drvRun ["tool", "install", "--force", "--upgrade", p.package]
+  uv drvRun ["tool", "install", "--force", "--upgrade", p.name]
   metadata_ <- getInstalled p
   tools <- toolsDir
   for_ metadata_ $ \metadata -> do
@@ -164,4 +164,4 @@ pythonInstall p = do
 instance Package PythonPackage where
   localVersion = localVersionPython
   remoteVersion = remoteVersionPython
-  install = installWithPost $ manualVersionInstall pythonInstall
+  install = installWithPost $ manualVersionInstall $ const . pythonInstall

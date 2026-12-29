@@ -114,4 +114,4 @@ skillInstall p = do
 instance Package SkillPackage where
   localVersion = manualVersion
   remoteVersion = skillRemoteVersion
-  install = manualVersionInstall skillInstall
+  install = manualVersionInstall $ const . skillInstall

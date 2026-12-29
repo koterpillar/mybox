@@ -71,6 +71,8 @@ library
       Mybox.Package.Destination
       Mybox.Package.Forge
       Mybox.Package.Forge.Internal
+      Mybox.Package.Gem
+      Mybox.Package.Gem.Internal
       Mybox.Package.Hash
       Mybox.Package.Links
       Mybox.Package.ManualVersion
@@ -242,6 +244,7 @@ test-suite tests
       Mybox.Package.CloneSpec
       Mybox.Package.DaemonSpec
       Mybox.Package.ForgeSpec
+      Mybox.Package.GemSpec
       Mybox.Package.LinksSpec
       Mybox.Package.ManualVersionSpec
       Mybox.Package.NameSpec

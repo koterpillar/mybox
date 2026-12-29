@@ -30,7 +30,7 @@ instance Package DummyPackage where
     home <- drvHome
     drvReadFile $ home <//> dummyVersionFile
   localVersion = manualVersion
-  install = manualVersionInstall $ \_ -> do
+  install = manualVersionInstall $ \_ _ -> do
     home <- drvHome
     drvWriteFile (home <//> installLogFile) ""
 

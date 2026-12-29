@@ -30,10 +30,10 @@ manualVersion p = do
       trkAdd p vf
       fmap (.version) <$> jsonDecode @ManualVersion "install record" <$> drvReadFile vf
 
-manualVersionInstall :: (App es, Package p) => (p -> Eff es ()) -> p -> Eff es ()
+manualVersionInstall :: (App es, Package p) => (p -> Text -> Eff es ()) -> p -> Eff es ()
 manualVersionInstall installAct p = do
   v <- remoteVersion p
-  installAct p
+  installAct p v
   vf <- versionFile p
   drvWriteBinaryFile vf $ encode $ ManualVersion{version = v}
   trkAdd p vf
