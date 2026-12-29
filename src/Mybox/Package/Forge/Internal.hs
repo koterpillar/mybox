@@ -1,6 +1,7 @@
 module Mybox.Package.Forge.Internal where
 
 import Control.Monad.Writer
+import Data.List.Extra qualified as List
 import Data.Text qualified as Text
 import Data.Time.Clock
 
@@ -146,13 +147,12 @@ wantRelease p r =
     -- the full list, so that the latest release can be checked on its own.
     && all ($ r.tag_name) (toFilters p.releaseFilter)
 
-release :: forall es. (AppDisplay :> es, Driver :> es) => ForgePackage -> Eff es (Maybe Release)
-release p =
-  findRelease (latestRelease p)
-    `orMaybeM` findRelease (releases p)
- where
-  findRelease :: Foldable f => Eff es (f Release) -> Eff es (Maybe Release)
-  findRelease = fmap $ find $ wantRelease p
+releaseCandidates :: (AppDisplay :> es, Driver :> es) => ForgePackage -> Eff es [Release]
+releaseCandidates p = do
+  latest <- latestRelease p
+  history <- releases p
+  let candidates = List.nubOrdOn (.id) (maybeToList latest <> history)
+  pure $ filter (wantRelease p) candidates
 
 environmentFilters :: Architecture -> OS -> [Text -> Bool]
 environmentFilters arch os = execWriter $ do
@@ -175,7 +175,7 @@ ghFilters p = do
 
 artifact :: (AppDisplay :> es, Driver :> es) => ForgePackage -> Eff es ReleaseArtifact
 artifact p = do
-  r <- release p `fromMaybeOrMM` terror ("No releases found for " <> p.repo)
+  r <- (listToMaybe <$> releaseCandidates p) `fromMaybeOrMM` terror ("No releases found for " <> p.repo)
   fs <- ghFilters p
   throwLeft $ choose_ (map (. (.name)) fs) r.assets
 
@@ -183,7 +183,7 @@ instance ArchivePackage ForgePackage where
   archiveUrl p = (.browser_download_url) <$> artifact p
 
 instance Package ForgePackage where
-  remoteVersions p = map toVersion . maybeToList <$> release p
+  remoteVersions p = map toVersion <$> releaseCandidates p
    where
     toVersion r = Version{version = Text.pack $ show r.id, releasedAt = r.published_at}
   localVersion = manualVersion

@@ -20,17 +20,25 @@ spec = do
   describe "remote version" $ do
     withEff (nullTracker . runInstallQueue) $ do
       skipGenericLinux "Default installer is unavailable on generic Linux" $
-        it "gets version for existing package" $ do
+        it "gets dated versions for an existing package" $ do
           let package = mkNPMPackage "express"
-          version <- remoteVersions package
-          version `shouldSatisfy` (\case [v] -> v.version >= "4.18.2" && isJust v.releasedAt; _ -> False)
+          versions <- remoteVersions package
+          listToMaybe versions `shouldSatisfy` any (\v -> v.version >= "4.18.2" && isJust v.releasedAt)
+          drop 1 versions `shouldSatisfy` any (isJust . (.releasedAt))
       it "fails for non-existent package" $ do
         let package = mkNPMPackage "xxxxxxxxxxxx"
         remoteVersions package `shouldThrow` anyException
   describe "npm view metadata" $ do
-    it "uses the publication time of the selected version" $ do
-      result <- jsonDecode @NPMView "npm view" "{\"version\":\"1.0.0\",\"time\":{\"1.0.0\":\"2025-09-16T07:08:09.123Z\",\"modified\":\"2025-10-01T00:00:00Z\"}}"
-      result.versions `shouldBe` [Version "1.0.0" (Just $ read "2025-09-16 07:08:09.123 UTC")]
+    it "keeps the selected version first and dates each version from its own metadata" $ do
+      result <-
+        jsonDecode @NPMView
+          "npm view"
+          "{\"version\":\"1.0.0\",\"versions\":[\"0.9.0\",\"1.0.0\",\"2.0.0-beta.1\"],\"time\":{\"1.0.0\":\"2025-09-16T07:08:09.123Z\",\"2.0.0-beta.1\":\"2025-09-17T07:08:09Z\",\"modified\":\"2025-10-01T00:00:00Z\"}}"
+      result.versions
+        `shouldBe` [ Version "1.0.0" (Just $ read "2025-09-16 07:08:09.123 UTC")
+                   , Version "2.0.0-beta.1" (Just $ read "2025-09-17 07:08:09 UTC")
+                   , mkVersion "0.9.0"
+                   ]
     it "returns the version when its publication time is missing" $ do
       result <- jsonDecode @NPMView "npm view" "{\"version\":\"1.0.0\",\"time\":{\"modified\":\"2025-10-01T00:00:00Z\"}}"
       result.versions `shouldBe` [mkVersion "1.0.0"]
