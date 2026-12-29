@@ -51,7 +51,7 @@ testFile = do
 instance Package TestPackage where
   remoteVersions p
     | p.flavour == "unavailable" = pure []
-    | otherwise = pure [Version p.flavour, Version "previous"]
+    | otherwise = pure [mkVersion p.flavour, mkVersion "previous"]
   localVersion _ = do
     tf <- testFile
     drvIsFile tf >>= \case

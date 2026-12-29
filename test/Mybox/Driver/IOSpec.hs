@@ -137,23 +137,29 @@ spec = do
         drvGithubToken >>= (`shouldBe` Nothing)
       it "returns Nothing when 'gh' is missing" $ unsetEnvToken $ do
         drvGithubToken >>= (`shouldBe` Nothing)
+  describe "drvRedirectLocation" $
+    it "reads a single URL property" $ do
+      let url = "https://example.com/file"
+          target = "https://example.com/redirected"
+          respond args = target <$ guard (args == curl ["--head", "-o", "/dev/null", "--write-out", "%{url_effective}"] url)
+      runPureEff (pureDriver respond $ drvRedirectLocation url) `shouldBe` target
   describe "drvUrlVersion" $ do
     let url = "https://example.com/file"
-        urlVersion headers = runPureEff $ pureDriver respond $ drvUrlVersion url
+        lastModified = "Wed, 21 Oct 2015 07:28:00 GMT"
+        modifiedAt = Just $ read "2015-10-21 07:28:00 UTC"
+        urlVersion etag modified = runPureEff $ pureDriver respond $ drvUrlVersion url
          where
           respond args =
-            listToMaybe
-              [ value
-              | (header, value) <- headers
-              , args == curl ["--head", "-o", "/dev/null", "--write-out", "%header{" <> header <> "}"] url
-              ]
-    it "uses ETag when present" $
-      urlVersion [("etag", "etag-1")] `shouldBe` Just (Version "etag-1")
+            (etag <> "\n" <> modified)
+              <$ guard (args == curl ["--head", "-o", "/dev/null", "--write-out", "%header{etag}\n%header{last-modified}"] url)
+    it "uses ETag and records Last-Modified from the same response" $
+      urlVersion "etag-1" lastModified `shouldBe` Just (Version "etag-1" modifiedAt)
     it "falls back to Last-Modified" $
-      urlVersion [("etag", ""), ("last-modified", "Wed, 21 Oct 2015 07:28:00 GMT")]
-        `shouldBe` Just (Version "Wed, 21 Oct 2015 07:28:00 GMT")
+      urlVersion "" lastModified `shouldBe` Just (Version lastModified modifiedAt)
+    it "leaves the datetime unset if Last-Modified cannot be parsed" $
+      urlVersion "etag-1" "unknown" `shouldBe` Just (mkVersion "etag-1")
     it "returns Nothing when neither validator is present" $
-      urlVersion [("etag", ""), ("last-modified", "")] `shouldBe` Nothing
+      urlVersion "" "" `shouldBe` Nothing
   describe "drvRepoBranchVersion" $ do
     let repo = "https://example.com/repo.git"
         branch = "main"
@@ -161,7 +167,7 @@ spec = do
         respond output args = output <$ guard (args == "git" :| ["ls-remote", repo, branch])
     it "returns the commit hash as the branch version" $
       branchVersion "016c0dec016c0dec016c0dec016c0dec016c0dec\trefs/heads/main"
-        `shouldBe` Just (Version "016c0dec016c0dec016c0dec016c0dec016c0dec")
+        `shouldBe` Just (mkVersion "016c0dec016c0dec016c0dec016c0dec016c0dec")
     it "returns Nothing when a successful lookup finds no matching ref" $
       branchVersion "" `shouldBe` Nothing
   describe "drvHttpGet" $ do

@@ -8,6 +8,7 @@ import Data.List (intercalate)
 import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Text.Encoding qualified as Text
+import Data.Time.Format
 import Data.Version (showVersion)
 
 import Mybox.Driver.Class
@@ -243,15 +244,23 @@ drvRedirectLocation :: Driver :> es => Text -> Eff es Text
 drvRedirectLocation = drvUrlProperty "%{url_effective}"
 
 drvUrlProperty :: Driver :> es => Text -> Text -> Eff es Text
-drvUrlProperty property = drvRunOutput . curl ["--head", "-o", "/dev/null", "--write-out", property]
+drvUrlProperty property url = fromMaybe "" . listToMaybe <$> drvUrlProperties [property] url
+
+-- | Read single-line curl write-out properties in order, preserving empty values.
+drvUrlProperties :: Driver :> es => [Text] -> Text -> Eff es [Text]
+drvUrlProperties [] _ = pure []
+drvUrlProperties properties url =
+  map Text.strip . Text.splitOn "\n" . Text.decodeUtf8
+    <$> drvRunOutputBinary (curl ["--head", "-o", "/dev/null", "--write-out", Text.intercalate "\n" properties] url)
 
 drvUrlVersion :: Driver :> es => Text -> Eff es (Maybe Version)
 drvUrlVersion url =
-  header "etag" `orMaybeM` header "last-modified"
- where
-  header name = do
-    value <- drvUrlProperty ("%header{" <> name <> "}") url
-    pure $ Version value <$ guard (not $ Text.null value)
+  drvUrlProperties ["%header{etag}", "%header{last-modified}"] url >>= \case
+    [etag, lastModified] -> do
+      let version = if Text.null etag then lastModified else etag
+          releasedAt = parseTimeM True defaultTimeLocale rfc822DateFormat $ Text.unpack lastModified
+      pure $ Version{version, releasedAt} <$ guard (not $ Text.null version)
+    _ -> terror $ "Unexpected URL version response for " <> url
 
 drvRepoBranchVersion ::
   Driver :> es =>
@@ -266,7 +275,7 @@ drvRepoBranchVersion repo_ branch_ = do
   output <- drvRunOutput $ "git" :| ["ls-remote", repo, branch]
   case Text.words output of
     [] -> pure Nothing
-    [ref, _] -> pure $ Just $ Version ref
+    [ref, _] -> pure $ Just $ mkVersion ref
     _ -> terror $ "Failed to parse git ls-remote output: " <> output
 
 drvArchitecture :: Driver :> es => Eff es Architecture

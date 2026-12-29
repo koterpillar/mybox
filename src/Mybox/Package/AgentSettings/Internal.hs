@@ -55,7 +55,7 @@ instance PackageName AgentSettingsPackage where
   splitName p = ("agent-settings#" <> p.name, Just p{name = ""})
 
 instance Package AgentSettingsPackage where
-  remoteVersions _ = pure [Version "configured"]
+  remoteVersions _ = pure [mkVersion "configured"]
   localVersion _ = pure $ Just "configured"
   install p = drvAtomic "agent-settings" $ do
     home <- drvHome

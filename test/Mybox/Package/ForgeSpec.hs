@@ -216,7 +216,15 @@ spec = do
     r <- release keytar
     fmap (.tag_name) r `shouldBe` Just "v7.8.0"
 
-  withEff (nullTracker . runInstallQueue) $
+  withEff (nullTracker . runInstallQueue) $ do
+    it "keeps the selected release's publication datetime" $ do
+      let pkg = mkForgePackage "https://forge.example.com/owner/repo"
+          respond args =
+            "{\"id\":42,\"tag_name\":\"v1.0.0\",\"prerelease\":false,\"published_at\":\"2025-09-16T07:08:09Z\",\"assets\":[]}\n200"
+              <$ guard ("https://forge.example.com/api/v1/repos/owner/repo/releases/latest" `elem` args)
+      versions <- stubDriver respond $ remoteVersions pkg
+      versions `shouldBe` [Version "42" (Just $ read "2025-09-16 07:08:09 UTC")]
+
     it "returns no remote version when there are no releases" $ do
       let nixos = mkForgePackage "NixOS/nixpkgs"
       remoteVersions nixos >>= (`shouldBe` [])

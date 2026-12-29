@@ -82,7 +82,7 @@ indexUrl p =
 
 skillRemoteVersions :: App es => SkillPackage -> Eff es [Version]
 skillRemoteVersions p
-  | isLocalSource p.source = pure . Version <$> skillLocalVersion p
+  | isLocalSource p.source = pure . mkVersion <$> skillLocalVersion p
   | Just repo <- skillGitRepo p.source = do
       prerequisites p
       maybeToList <$> drvRepoBranchVersion repo Nothing
