@@ -147,4 +147,4 @@ lpInstall p = do
 instance Package LinksPackage where
   localVersion = manualVersion
   remoteVersion = lpRemoteVersion
-  install = installWithPost $ manualVersionInstall lpInstall
+  install = installWithPost $ manualVersionInstall $ const . lpInstall

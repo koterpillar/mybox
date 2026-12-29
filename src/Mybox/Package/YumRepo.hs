@@ -84,4 +84,4 @@ yumRepoInstall p = do
 instance Package YumRepo where
   remoteVersion = pure . yumRepoRemoteVersion
   localVersion = manualVersion
-  install = installWithPost $ manualVersionInstall yumRepoInstall
+  install = installWithPost $ manualVersionInstall $ const . yumRepoInstall

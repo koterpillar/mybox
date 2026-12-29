@@ -184,4 +184,4 @@ instance ArchivePackage ForgePackage where
 instance Package ForgePackage where
   remoteVersion p = Text.pack . show . (.id) <$> release p
   localVersion = manualVersion
-  install = manualVersionInstall $ installWithPost archiveInstall
+  install = manualVersionInstall $ const . installWithPost archiveInstall

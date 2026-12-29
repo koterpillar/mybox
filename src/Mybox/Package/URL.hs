@@ -52,4 +52,4 @@ instance ArchivePackage URLPackage where
 instance Package URLPackage where
   remoteVersion p = drvUrlVersion p.url
   localVersion = manualVersion
-  install = manualVersionInstall $ installWithPost archiveInstall
+  install = manualVersionInstall $ const . installWithPost archiveInstall
