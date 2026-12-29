@@ -7,13 +7,6 @@ import Mybox.Package.Class
 import Mybox.Prelude
 import Mybox.Tracker
 
-newtype ManualVersion = ManualVersion {version :: Text} deriving (Eq, Generic, Ord, Show)
-
-instance ToJSON ManualVersion where
-  toEncoding = genericToEncoding defaultOptions
-
-instance FromJSON ManualVersion
-
 versionFile :: (Driver :> es, PackageName p) => p -> Eff es (Path Abs)
 versionFile p =
   fmap
@@ -28,12 +21,12 @@ manualVersion p = do
     then pure Nothing
     else do
       trkAdd p vf
-      fmap (.version) <$> jsonDecode @ManualVersion "install record" <$> drvReadFile vf
+      fmap (.version) <$> jsonDecode @Version "install record" <$> drvReadFile vf
 
 manualVersionInstall :: (App es, Package p) => (p -> Text -> Eff es ()) -> p -> Eff es ()
 manualVersionInstall installAct p = do
-  v <- remoteVersion p
-  installAct p v
+  v <- requireRemoteVersion p
+  installAct p v.version
   vf <- versionFile p
-  drvWriteBinaryFile vf $ encode $ ManualVersion{version = v}
+  drvWriteBinaryFile vf $ encode v
   trkAdd p vf

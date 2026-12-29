@@ -28,7 +28,8 @@ installLogFile = "dummy-package-install-log.txt"
 instance Package DummyPackage where
   remoteVersion _ = do
     home <- drvHome
-    drvReadFile $ home <//> dummyVersionFile
+    let file = home <//> dummyVersionFile
+    ifM (drvIsFile file) (Just . Version <$> drvReadFile file) (pure Nothing)
   localVersion = manualVersion
   install = manualVersionInstall $ \_ _ -> do
     home <- drvHome
@@ -46,8 +47,8 @@ hasInstallLog = do
 
 spec :: Spec
 spec = do
-  describe "ManualVersion" $
-    jsonSpec @ManualVersion [(Nothing, "{\"version\": \"test\"}")]
+  describe "Version" $
+    jsonSpec @Version [(Nothing, "{\"version\": \"test\"}")]
   describe "DummyPackage" $ do
     it "has name" $ do
       let pkg = DummyPackage "dummy"
@@ -57,6 +58,10 @@ spec = do
     let pkg = DummyPackage "dummy"
     it "is not reported installed initially" $ do
       setRemoteVersion "version1"
+      localVersion pkg >>= (`shouldBe` Nothing)
+    it "fails before installing or recording a package without a remote version" $ do
+      install pkg `shouldThrow` errorCall "No remote version for dummy"
+      hasInstallLog >>= (`shouldBe` False)
       localVersion pkg >>= (`shouldBe` Nothing)
     it "installs and is reported installed after installation" $ do
       setRemoteVersion "version1"

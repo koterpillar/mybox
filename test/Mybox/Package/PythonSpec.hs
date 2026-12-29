@@ -37,12 +37,12 @@ spec = do
         it "gets version for existing package" $ do
           let package = mkPythonPackage "black"
           version <- remoteVersion package
-          version `shouldSatisfy` (>= "25.0.0")
-          version `shouldSatisfy` (<= "999.0.0")
+          version `shouldSatisfy` (>= Just (Version "25.0.0"))
+          version `shouldSatisfy` (<= Just (Version "999.0.0"))
       it "fails for non-existent package" $ do
         let package = mkPythonPackage "xxxxxxxxxxxx"
         remoteVersion package `shouldThrow` anyException
-      let isGitHash v = Text.length v == 40
+      let isGitHash = any ((== 40) . Text.length . (.version))
       skipGenericLinux "Default installer is unavailable on generic Linux" $
         it "returns a Git commit hash for a git package" $ do
           let package = mkPythonPackage "git+https://github.com/django/django.git"

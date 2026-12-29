@@ -7,9 +7,11 @@ import Effectful.Concurrent (threadDelay)
 import Mybox.Driver.Class
 import Mybox.Driver.IO
 import Mybox.Driver.Ops
+import Mybox.Driver.Test
 import Mybox.Prelude
 import Mybox.Spec.Utils
 import Mybox.SpecBase
+import Mybox.Version
 
 shouldFail :: IOE :> es => Eff es ExitCode -> Eff es ()
 shouldFail action = action >>= (`shouldSatisfy` (\case ExitSuccess -> False; ExitFailure _ -> True))
@@ -135,6 +137,33 @@ spec = do
         drvGithubToken >>= (`shouldBe` Nothing)
       it "returns Nothing when 'gh' is missing" $ unsetEnvToken $ do
         drvGithubToken >>= (`shouldBe` Nothing)
+  describe "drvUrlVersion" $ do
+    let url = "https://example.com/file"
+        urlVersion headers = runPureEff $ pureDriver respond $ drvUrlVersion url
+         where
+          respond args =
+            listToMaybe
+              [ value
+              | (header, value) <- headers
+              , args == curl ["--head", "-o", "/dev/null", "--write-out", "%header{" <> header <> "}"] url
+              ]
+    it "uses ETag when present" $
+      urlVersion [("etag", "etag-1")] `shouldBe` Just (Version "etag-1")
+    it "falls back to Last-Modified" $
+      urlVersion [("etag", ""), ("last-modified", "Wed, 21 Oct 2015 07:28:00 GMT")]
+        `shouldBe` Just (Version "Wed, 21 Oct 2015 07:28:00 GMT")
+    it "returns Nothing when neither validator is present" $
+      urlVersion [("etag", ""), ("last-modified", "")] `shouldBe` Nothing
+  describe "drvRepoBranchVersion" $ do
+    let repo = "https://example.com/repo.git"
+        branch = "main"
+        branchVersion output = runPureEff $ pureDriver (respond output) $ drvRepoBranchVersion repo (Just branch)
+        respond output args = output <$ guard (args == "git" :| ["ls-remote", repo, branch])
+    it "returns the commit hash as the branch version" $
+      branchVersion "016c0dec016c0dec016c0dec016c0dec016c0dec\trefs/heads/main"
+        `shouldBe` Just (Version "016c0dec016c0dec016c0dec016c0dec016c0dec")
+    it "returns Nothing when a successful lookup finds no matching ref" $
+      branchVersion "" `shouldBe` Nothing
   describe "drvHttpGet" $ do
     let page = "http://deb.debian.org/"
     let page404 = "http://deb.debian.org/nonexistent"

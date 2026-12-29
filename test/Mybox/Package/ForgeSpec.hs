@@ -9,12 +9,15 @@ import Mybox.Driver
 import Mybox.Driver.Test
 import Mybox.Filters
 import Mybox.Package.Archive
+import Mybox.Package.Class
 import Mybox.Package.Forge.Internal hiding (id)
+import Mybox.Package.Queue
 import Mybox.Package.SpecBase
 import Mybox.Package.System
 import Mybox.Prelude
 import Mybox.Spec.Assertions
 import Mybox.SpecBase
+import Mybox.Tracker
 
 -- | Assert that a desktop file exists with the given name and optional executable
 assertDesktopFileExists ::
@@ -211,11 +214,12 @@ spec = do
   it "filters releases" $ do
     let keytar = (mkForgePackage "atom/node-keytar"){releaseFilter = mempty{excludes = ["7.9.0"]}}
     r <- release keytar
-    r.tag_name `shouldBe` "v7.8.0"
+    fmap (.tag_name) r `shouldBe` Just "v7.8.0"
 
-  it "errors when no releases" $ do
-    let nixos = mkForgePackage "NixOS/nixpkgs"
-    release nixos `shouldThrow` errorCall "No releases found for NixOS/nixpkgs"
+  withEff (nullTracker . runInstallQueue) $
+    it "returns no remote version when there are no releases" $ do
+      let nixos = mkForgePackage "NixOS/nixpkgs"
+      remoteVersion nixos >>= (`shouldBe` Nothing)
 
   it "skips prereleases" $ do
     let ha = mkForgePackage "home-assistant/core"
@@ -226,11 +230,11 @@ spec = do
     let haSkip = ha{releaseFilter = mempty{excludes = map (.tag_name) latestStable}}
     -- Should find the stable release _before_ last prerelease
     r <- release haSkip
-    r `shouldSatisfy` isStable
+    r `shouldSatisfy` any isStable
 
   it "fetches releases when full URL specified" $ do
     let giteaRunner = mkForgePackage "https://gitea.com/gitea/act_runner"
-    release giteaRunner >>= (`shouldSatisfy` \r -> r.prerelease == False)
+    release giteaRunner >>= (`shouldSatisfy` any (not . (.prerelease)))
 
   it "errors on invalid repo format" $ do
     let invalid = mkForgePackage "invalid-repo-format"

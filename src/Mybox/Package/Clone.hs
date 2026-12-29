@@ -88,7 +88,7 @@ cpLocalVersion p = do
       Just <$> cpRevParse "HEAD" False p
     else pure Nothing
 
-cpRemoteVersion :: App es => ClonePackage -> Eff es Text
+cpRemoteVersion :: App es => ClonePackage -> Eff es (Maybe Version)
 cpRemoteVersion p = do
   prerequisites
   drvRepoBranchVersion (cpRemote p) p.branch

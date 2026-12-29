@@ -135,7 +135,7 @@ localVersionPython p = do
     then manualVersion p -- uv doesn't store Git commit, just the version field from the package
     else fmap (.version) <$> getInstalled p
 
-remoteVersionPython :: App es => PythonPackage -> Eff es Text
+remoteVersionPython :: App es => PythonPackage -> Eff es (Maybe Version)
 remoteVersionPython p = do
   prerequisites p
   case repo p of
@@ -143,9 +143,12 @@ remoteVersionPython p = do
     Nothing -> do
       result <-
         uv drvRunOutput ["run", "--no-project", "--with", "pip", "python", "-m", "pip", "index", "versions", p.name]
-      maybe (terror "Cannot parse pip output") pure $ do
+      pure $ do
         versionLine <- listToMaybe $ Text.lines result
-        pure $ Text.takeWhileEnd (/= '(') $ Text.takeWhile (/= ')') versionLine
+        let (prefix, suffix) = Text.breakOnEnd " (" versionLine
+        version <- Text.stripSuffix ")" suffix
+        guard $ not (Text.null prefix || Text.null version)
+        pure $ Version version
 
 pythonInstall :: App es => PythonPackage -> Eff es ()
 pythonInstall p = do

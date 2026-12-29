@@ -108,5 +108,5 @@ shellInstall p = do
 
 instance Package ShellPackage where
   localVersion = shellLocalVersion
-  remoteVersion = shellRemoteVersion
+  remoteVersion = fmap (Just . Version) . shellRemoteVersion
   install = installWithPost shellInstall
