@@ -95,7 +95,7 @@ drvLocal root =
     else fmap (</> ".local") drvHome
 
 drvMyboxState :: Driver :> es => Eff es (Path Abs)
-drvMyboxState = fmap (<//> pMyboxState) $ drvLocal False
+drvMyboxState = flip fmap (drvLocal False) $ \l -> l </> "share" </> "mybox"
 
 drvMyboxPackages :: Driver :> es => Bool -> Eff es (Path Abs)
 drvMyboxPackages root = flip fmap (drvLocal root) $ \l -> l </> "share" </> "mybox" </> "packages"
