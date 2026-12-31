@@ -17,7 +17,6 @@ module Mybox.Path (
   pParent,
   pRoot,
   pCurrent,
-  pLocal,
   pMyboxState,
 ) where
 
@@ -191,8 +190,5 @@ pRoot = Path Abs_ []
 pCurrent :: Path Rel
 pCurrent = pSegment "."
 
-pLocal :: Path Rel
-pLocal = pSegment ".local"
-
 pMyboxState :: Path Rel
-pMyboxState = pLocal </> "share" </> "mybox"
+pMyboxState = ".local" </> "share" </> "mybox"

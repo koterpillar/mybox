@@ -76,8 +76,8 @@ gemEnv home = env [("GEM_HOME", home.text), ("GEM_PATH", home.text)]
 gemInstall :: App es => GemPackage -> Version -> Eff es ()
 gemInstall p Version{version} = do
   gem <- ensureGem
-  state <- drvMyboxState
-  let home = state </> "gems" </> pathname p </> version
+  packages <- drvMyboxPackages False
+  let home = packages </> pathname p </> version
       binDir = home </> "bin"
   drvRun
     $ gemEnv home
@@ -101,13 +101,12 @@ gemInstall p Version{version} = do
   result <-
     drvRunOutput $ gemEnv home $ gem.text :| ["specification", "--local", "--yaml", "--version", version, p.name, "executables"]
   executables <- yamlDecode @[Text] result
-  local <- drvLocal False
   for_ executables $ \executable -> do
     when (Text.null executable || executable `elem` [".", ".."] || Text.any (`elem` ['/', '\0']) executable)
       $ terror
       $ "Invalid executable name for gem " <> p.name <> ": " <> executable
-    let target = local </> "bin" </> executable
-        command = gemEnv home $ (binDir </> executable).text :| ["_" <> version <> "_"]
+    target <- drvLocalBin False executable
+    let command = gemEnv home $ (binDir </> executable).text :| ["_" <> version <> "_"]
         script =
           Text.unlines
             [ "#!/bin/sh"

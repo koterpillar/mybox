@@ -69,9 +69,7 @@ class (HasField "archive" p ArchiveFields, PackageName p) => ArchivePackage p wh
   archiveUrl :: forall es. App es => p -> Version -> Eff es Text
 
 aDirectory :: (ArchivePackage p, Driver :> es) => p -> Eff es (Path Abs)
-aDirectory p = do
-  local <- drvLocal p.archive.root
-  return $ local </> "mybox" </> pathname p
+aDirectory p = (</> pathname p) <$> drvMyboxPackages p.archive.root
 
 aRawFilename :: ArchivePackage p => p -> Text -> Text
 aRawFilename p url = case p.archive.binaries of
@@ -135,8 +133,7 @@ findBinary p = aFind p binaryFind{paths = p.archive.binaryPaths <> binaryFind.pa
 installBinary :: (App es, ArchivePackage p) => p -> Text -> Eff es ()
 installBinary p binary = do
   binaryPath <- findBinary p binary
-  local <- drvLocal p.archive.root
-  let target = local </> "bin" </> binary
+  target <- drvLocalBin p.archive.root binary
   withRoot p.archive $
     if p.archive.binaryWrapper
       then do
@@ -174,7 +171,8 @@ installApp p app = do
       -- the application's name is known, but that's enough for launchers to
       -- find and run it, matching windows by the desktop file's name.
       icon <- installIcon p app
-      let desktopFile = DesktopFile{name = app, exec = (local </> "bin" </> app).text, icon}
+      localBin <- drvLocalBin p.archive.root app
+      let desktopFile = DesktopFile{name = app, exec = localBin.text, icon}
       withRoot p.archive $ drvWriteFile desktopTarget $ renderDesktopFile desktopFile
       trkAdd p desktopTarget
 
