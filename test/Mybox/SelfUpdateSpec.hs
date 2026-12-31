@@ -26,8 +26,8 @@ spec = do
       ((), calls) <- executePure $ SelfUpdate.selfUpdate CommandLine{selfUpdate = True}
       length calls `shouldBe` 1
       let program :| args = requireJust "Expected execute call" $ listToMaybe calls
-      local <- drvLocal False
-      program `shouldBe` (local </> "bin" </> "mybox").text
+      expected <- drvLocalBin False "mybox"
+      program `shouldBe` expected.text
       args `shouldBe` ["--no-self-update"]
 
       ((), calls2) <- executePure $ SelfUpdate.selfUpdate CommandLine{selfUpdate = True}

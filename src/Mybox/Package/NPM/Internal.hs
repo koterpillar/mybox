@@ -111,16 +111,13 @@ npmInstall p v = do
       -- and including the hash
       npxPath <- maybe (throwString "Cannot find npx path") pure $ pParent npxBin >>= pParent
       trkAdd p npxPath
-      local <- drvLocal False
-      let binDir = local </> "bin"
-      drvMkdir binDir
 
       packageJsonText <- drvReadFile (npxPath </> "node_modules" <//> mkPath @Rel p.name </> "package.json")
       packageJson <- jsonDecode @PackageJsonBin "package.json" packageJsonText
       let binaries = binariesFromPackageJson p packageJson
 
       forM_ binaries $ \executable -> do
-        let target = binDir </> executable
+        target <- drvLocalBin False executable
         let script =
               Text.unlines
                 [ "#!/bin/sh"

@@ -32,5 +32,5 @@ spec = do
   packageSpec $
     ps (mkURLPackage "https://ftp.debian.org/debian/README")
       & checkInstalledCommandOutput
-        (shellRaw "cat ~/.local/mybox/ftp.debian.org--README/README")
+        (shellRaw "cat ~/.local/share/mybox/packages/ftp.debian.org--README/README")
         "Debian GNU/Linux"
