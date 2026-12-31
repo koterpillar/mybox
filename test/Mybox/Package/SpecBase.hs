@@ -64,7 +64,7 @@ ps p =
     , cleanup_ = pure ()
     , ignoredPaths_ =
         Set.fromList
-          [ pMyboxState </> "versions"
+          [ mkPath ".local/share/mybox/versions"
           , ".cache"
           , mkPath "Library/Caches"
           , mkPath "Library/Logs"

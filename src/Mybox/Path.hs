@@ -17,7 +17,6 @@ module Mybox.Path (
   pParent,
   pRoot,
   pCurrent,
-  pMyboxState,
 ) where
 
 import Data.Aeson (FromJSON (..), FromJSONKey (..), ToJSON (..), ToJSONKey (..))
@@ -189,6 +188,3 @@ pRoot = Path Abs_ []
 
 pCurrent :: Path Rel
 pCurrent = pSegment "."
-
-pMyboxState :: Path Rel
-pMyboxState = ".local" </> "share" </> "mybox"
